@@ -13,7 +13,8 @@ const no='전용 링크로 열어 주세요 / 専用リンクから開いてく�
 if(!K)return say(no);
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 let data,buf,salt;
-try{salt=bytes(K);const r=await fetch('payload.bin?v=bedddd3ade');if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer())}
+try{salt=bytes(K);let pv='7ae1e07a85';try{pv=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).p||pv}catch{}
+ const r=await fetch('payload.bin?v='+pv);if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer())}
 catch(e){return say(e&&e.name==='InvalidCharacterError'?no:'불러오지 못했어요. 새로 고침해 주세요 / 再読み込みしてください')}
 const open=async raw=>{const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
@@ -22,7 +23,7 @@ try{const d=localStorage.getItem('namutfd-d');if(d)data=await open(bytes(d))}cat
 if(!data){
  const f=document.getElementById('f'),p=document.getElementById('p');say('비밀번호를 입력하세요 / パスワードを入力してください');f.hidden=false;p.focus();
  data=await new Promise(done=>{f.onsubmit=async e=>{e.preventDefault();say('확인하는 중… / 確認中…');
-  try{const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(p.value.trim()),'PBKDF2',false,['deriveBits']);
+  try{const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(p.value.normalize('NFKC').trim()),'PBKDF2',false,['deriveBits']);
    const raw=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},base,256));
    const d=await open(raw);try{localStorage.setItem('namutfd-d',btoa(String.fromCharCode(...raw)))}catch{}done(d)}
   catch{say('비밀번호가 달라요 / パスワードが違います');p.value='';p.focus()}}});

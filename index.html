@@ -1,8 +1,9 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex,nosnippet"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><title>♥</title>
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fff2f7;color:#5a2a41;font:600 16px/1.6 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}img{width:96px;border-radius:22%}@media(prefers-color-scheme:dark){body{background:#130f1c;color:#eee6ff}}</style></head>
-<body><div><img src="icon.png" alt=""><p id="m">불러오는 중… / 読み込み中…</p></div>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fff2f7;color:#5a2a41;font:600 16px/1.6 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}img{width:96px;border-radius:22%}@media(prefers-color-scheme:dark){body{background:#130f1c;color:#eee6ff}}form{display:grid;gap:10px;width:min(240px,80vw);margin:0 auto}form[hidden]{display:none}input,button{min-height:48px;border-radius:24px;border:2px solid #f794b9;font:600 18px system-ui,sans-serif;text-align:center;padding:0 16px;box-sizing:border-box;width:100%}button{background:#f794b9;color:#4d1630;font-size:15px}</style></head>
+<body><div><img src="icon.png" alt=""><p id="m">불러오는 중… / 読み込み中…</p>
+<form id="f" hidden><input id="p" type="password" inputmode="numeric" autocomplete="current-password" aria-label="비밀번호 / パスワード" required><button>열기 / 開く</button></form></div>
 <script>
 (async()=>{
 const say=s=>document.getElementById('m').textContent=s;
@@ -10,16 +11,24 @@ const m=/k=([\w-]{22})/.exec(location.hash);let K=m&&m[1];
 try{K=K||localStorage.getItem('namutfd-k')}catch{}
 const no='전용 링크로 열어 주세요 / 専用リンクから開いてください';
 if(!K)return say(no);
-let data;
-try{
- const r=await fetch('payload.bin?v=ac0e9474e4');if(!r.ok)throw new Error('net');
- const b=new Uint8Array(await r.arrayBuffer());
- const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(K.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
- const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));
- data=JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
-}catch(e){return say(e.name==='OperationError'||e.name==='InvalidCharacterError'?no:'불러오지 못했어요. 새로 고침해 주세요 / 再読み込みしてください')}
+const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+let data,buf,salt;
+try{salt=bytes(K);const r=await fetch('payload.bin?v=eec9ced84b');if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer())}
+catch(e){return say(e&&e.name==='InvalidCharacterError'?no:'불러오지 못했어요. 새로 고침해 주세요 / 再読み込みしてください')}
+const open=async raw=>{const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+ return JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text())};
+try{const d=localStorage.getItem('namutfd-d');if(d)data=await open(bytes(d))}catch{}
+if(!data){
+ const f=document.getElementById('f'),p=document.getElementById('p');say('비밀번호를 입력하세요 / パスワードを入力してください');f.hidden=false;p.focus();
+ data=await new Promise(done=>{f.onsubmit=async e=>{e.preventDefault();say('확인하는 중… / 確認中…');
+  try{const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(p.value.trim()),'PBKDF2',false,['deriveBits']);
+   const raw=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},base,256));
+   const d=await open(raw);try{localStorage.setItem('namutfd-d',btoa(String.fromCharCode(...raw)))}catch{}done(d)}
+  catch{say('비밀번호가 달라요 / パスワードが違います');p.value='';p.focus()}}});
+}
 try{localStorage.setItem('namutfd-k',K)}catch{}
-if(!m)history.replaceState(null,'','#k='+K);
+if(!m)history.replaceState(null,'',location.pathname+location.search+(location.hash||'#k='+K));
 const type={png:'image/png',jpg:'image/jpeg',svg:'image/svg+xml',woff2:'font/woff2'};
 let html=data.html,builds=data.builds;
 for(const p of Object.keys(data.files).sort((a,b)=>b.length-a.length)){
@@ -28,7 +37,7 @@ for(const p of Object.keys(data.files).sort((a,b)=>b.length-a.length)){
  if(p!=='img/icon.png')html=html.split(p).join(u);
 }
 html=html.split('img/icon.png').join('icon.png');
-window.__B=JSON.parse(builds);window.__K=K;
+window.__B=JSON.parse(builds);window.__K=K;window.__V=data.v;
 document.open();document.write(html);document.close();
 })();
 </script></body></html>

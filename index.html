@@ -1,10 +1,11 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow,noarchive,noimageindex,nosnippet"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><title>♥</title>
+<!doctype html><html lang="ko" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex,nosnippet"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="google" content="notranslate"><meta name="theme-color" content="#fff2f7" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#130f1c" media="(prefers-color-scheme:dark)"><title>♥</title>
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fff2f7;color:#5a2a41;font:600 16px/1.6 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}img{width:96px;border-radius:22%}@media(prefers-color-scheme:dark){body{background:#130f1c;color:#eee6ff}}form{display:grid;gap:10px;width:min(240px,80vw);margin:0 auto}form[hidden]{display:none}input,button{min-height:48px;border-radius:24px;border:2px solid #f794b9;font:600 18px system-ui,sans-serif;text-align:center;padding:0 16px;box-sizing:border-box;width:100%}button{background:#f794b9;color:#4d1630;font-size:15px}</style></head>
+<style>html{-webkit-user-select:none;user-select:none}input{-webkit-user-select:text;user-select:text}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fff2f7;color:#5a2a41;font:600 16px/1.6 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}img{width:96px;border-radius:22%}@media(prefers-color-scheme:dark){body{background:#130f1c;color:#eee6ff}}form{display:grid;gap:10px;width:min(240px,80vw);margin:0 auto}form[hidden]{display:none}input,button{min-height:48px;border-radius:24px;border:2px solid #f794b9;font:600 18px system-ui,sans-serif;text-align:center;padding:0 16px;box-sizing:border-box;width:100%}button{background:#f794b9;color:#4d1630;font-size:15px}</style></head>
 <body><div><img src="icon.png" alt=""><p id="m">불러오는 중… / 読み込み中…</p>
 <form id="f" hidden><input id="p" type="password" inputmode="numeric" autocomplete="current-password" aria-label="비밀번호 / パスワード" required><button>열기 / 開く</button></form></div>
 <script>
+document.addEventListener('contextmenu',e=>{if(e.target.tagName!=='INPUT')e.preventDefault()});document.addEventListener('dragstart',e=>e.preventDefault());
 (async()=>{
 const say=s=>document.getElementById('m').textContent=s;
 const m=/k=([\w-]{22})/.exec(location.hash);let K=m&&m[1];
@@ -13,7 +14,7 @@ const no='전용 링크로 열어 주세요 / 専用リンクから開いてく�
 if(!K)return say(no);
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 let data,buf,salt;
-try{salt=bytes(K);let pv='7ae1e07a85';try{pv=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).p||pv}catch{}
+try{salt=bytes(K);let pv='613fd352d8';try{pv=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).p||pv}catch{}
  const r=await fetch('payload.bin?v='+pv);if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer())}
 catch(e){return say(e&&e.name==='InvalidCharacterError'?no:'불러오지 못했어요. 새로 고침해 주세요 / 再読み込みしてください')}
 const open=async raw=>{const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);

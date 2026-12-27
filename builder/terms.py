@@ -169,4 +169,8 @@ def localize(data, gl):
                 for i, lines in enumerate(w['abilities']):
                     rows += ability(lines, log, lang, f'{n}번 무기 능력', kw['abilities'][i] if len(kw['abilities']) == len(w['abilities']) else None)
                 w['rows'] = rows
+                for i, o in enumerate((x.get('weapons') or [])[1:], 1):  # 두 번째 무기부터는 이름만 적는다
+                    ko = (k0.get('weapons') or [])
+                    nm = log.fix(o['name'], lang, f'{n}번 빌드 무기 {i + 1}', ko[i]['name'] if i < len(ko) else '')
+                    rows.append([f'武器{i + 1}' if lang == 'ja' else f'무기 {i + 1}', nm + (f" ({o['author']})" if o['author'] else '')])
     return log

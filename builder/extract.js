@@ -62,8 +62,19 @@ async (opt) => {
   }
   out.modules.sort((a, b) => (a.kind === 'trigger' ? -1 : a.index) - (b.kind === 'trigger' ? -1 : b.index));
 
-  out.weaponLinks = [...new Set([...document.querySelectorAll('main a[href]')].map(a => a.getAttribute('href'))
-    .filter(h => /^\/(ko|ja|en)\/[0-9a-f]{8}\/[^/]+\/[^/]+$/.test(h)))];
+  // 무기 빌드 칸의 링크만 쓴다. "이 제작자의 다른 빌드", "인기 빌드" 칸에도 같은 모양의 링크가 숨어 있다
+  const isW = a => /^\/(ko|ja|en)\/[0-9a-f]{8}\/[^/]+\/[^/]+$/.test(a.getAttribute('href'));
+  const ws = sections().find(s => /^(무기 빌드|武器ビルド|weapon builds?)\s*\n/i.test(s.innerText.trim()));
+  out.weaponLinks = []; out.weapons = [];
+  for (const a of (ws || document.querySelector('main')).querySelectorAll('a[href]')) {
+    const h = a.getAttribute('href');
+    if (!isW(a) || !a.offsetParent || out.weaponLinks.includes(h)) continue;
+    out.weaponLinks.push(h);
+    if (ws) {
+      const t = lines(card(a, ws, 'a[href]')).pop() || '', k = t.lastIndexOf(' - ');   // "서리꽃 - 작성자"
+      out.weapons.push({ name: k > 0 ? t.slice(0, k) : t, author: k > 0 ? t.slice(k + 3) : '' });
+    }
+  }
 
   const g = sections().find(s => /^(반응로|reactor|リアクター)\s*\n/i.test(s.innerText.trim()));
   out.gear = []; out.extra = [];

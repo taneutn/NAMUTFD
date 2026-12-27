@@ -23,7 +23,7 @@ OUT = HOME.parent / '결과물' / '빌드 메이커' if (HOME.parent / '결과�
 TERMS = HOME.parent / '용어집' / '용어집.csv'
 REC = OUT / '작업기록'
 DEFAULT_LATEST = '1.4.12'
-VERSION = '1.9.1'
+VERSION = '1.9.2'
 EXE_TIME = os.path.getmtime(sys.executable)
 NEED_EXE = '프로그램 파일(exe)을 새로 받아야 하는 업데이트가 있습니다'
 UPDATE = {'msg': {'': '', 'exe': NEED_EXE}.get(os.environ.get('TFD_UPDATE_NOTE', ''), '업데이트를 확인하지 못했습니다 (인터넷 확인)')}
@@ -173,7 +173,7 @@ PICK = ('고르는 법', '選び方')
 
 def carry(old, new):
     """다시 만들 때 원문을 읽고 채워 둔 글(스킬 순서, 특징, 선각자, 무기 고르는 법)을 잃지 않게 옮긴다"""
-    if [b['url'] for b in old['ko']['builds']] != [b['url'] for b in new['ko']['builds']]:
+    if [b['url'].rstrip('\\/') for b in old['ko']['builds']] != [b['url'].rstrip('\\/') for b in new['ko']['builds']]:
         return False
     done = False
     for l in LANGS:
@@ -310,7 +310,11 @@ async def build(pw, urls, overwrite, say):
     db = load_db()
     ids = [e['id'] for e in db]
     bid = re.sub(r'[^a-z0-9]', '', re.sub(r'^ultimate-', '', links[0]['slug']).lower()) or 'build'
-    if bid in ids and not overwrite:
+    path = lambda u: re.sub(r'^/(ko|ja|en)/', '', urlsplit(u).path).rstrip('\\/')
+    same = next((e['id'] for e in db if [path(b['url']) for b in e['ko']['builds']] == [l['path'] for l in links]), None)
+    if overwrite and same:  # 같은 링크로 만든 카드가 있으면 그 카드를 고친다 (같은 계승자의 다른 빌드를 지우지 않게)
+        bid = same
+    elif bid in ids and not overwrite:
         n = 2
         while f'{bid}{n}' in ids:
             n += 1

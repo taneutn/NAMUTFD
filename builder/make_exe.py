@@ -4,7 +4,7 @@ import json, sys
 from pathlib import Path
 import PyInstaller.__main__
 H = Path(__file__).resolve().parent
-own = ['app', 'render', 'single', 'store', 'terms', 'upload']
+own = ['app', 'patterns', 'render', 'single', 'store', 'terms', 'upload']
 # 나중 버전이 쓸 수 있게 표준 라이브러리도 넉넉히 넣는다
 std = [m for m in sys.stdlib_module_names if not m.startswith('_') and m not in
        ('antigravity', 'this', 'idlelib', 'tkinter', 'turtle', 'turtledemo', 'lib2to3', 'ensurepip', 'test')]

@@ -1,0 +1,44 @@
+﻿종류,방식,찾을 말,ko,ja,출처
+순서 제목,정규식,rotation|skill (?:order|sequence|usage|cycle)|combo|how to play|gameplay|스킬 ?순서|スキル(?:の)?順|スキル回し,,,기본
+순서 끝,정규식,^(?:attention|warning|avertissement|ancest|caract|build features?|armes?\b|weapons?\b|guns?\b|note|modules?\b|r[ée]acteur|reactor|sub[- ]?stats?|conclusion|주의|注意|로그인하고),,,기본
+쓰임,정규식,"(?:gauge|resource|bar).{0,12}\b(?:is|are) full",특수 자원이 가득 차면 씁니다,特殊リソースが満タンになったら使います,기본
+쓰임,정규식,"increase.{0,20}(?:target|enem).{0,12}damage taken|damage taken",적이 받는 피해를 늘립니다,敵が受けるダメージを増やします,기본
+쓰임,정규식,"resistance reduction|reduces?.{0,20}resistance",적의 저항을 낮춥니다,敵の耐性を下げます,기본
+쓰임,정규식,surviv,생존력을 올립니다,生存力を上げます,기본
+쓰임,정규식,\bheal,체력을 회복합니다,HPを回復します,기본
+쓰임,정규식,summon,소환물을 부릅니다,召喚物を呼び出します,기본
+쓰임,정규식,(?<!de)buff\b,버프를 켭니다,バフを発動します,기본
+쓰임,정규식,"(?:build|stack).{0,20}critical rate",치명타 확률을 쌓습니다,クリティカル率を溜めます,기본
+쓰임,정규식,"(?:increase|fill|build|generate|gain|charge).{0,25}(?:custom resource|special resource|gauge)",특수 자원을 채웁니다,特殊リソースを溜めます,기본
+쓰임,정규식,slam|down to the ground,적을 바닥으로 내리꽂습니다,敵を地面に叩きつけます,기본
+쓰임,정규식,enemies into the air|launch enem,적을 공중으로 띄웁니다,敵を空中に打ち上げます,기본
+쓰임,정규식,\bpull|group enemies|gather,적을 한곳으로 끌어모읍니다,敵を1か所に引き寄せます,기본
+쓰임,정규식,restores? your shield,실드를 회복합니다,シールドを回復します,기본
+쓰임,정규식,detonat,깔아 둔 효과를 터뜨립니다,仕掛けた効果を爆発させます,기본
+쓰임,정규식,grapple|grappling,그래플링으로 적 사이를 옮겨 다니며 씁니다,グラップリングで敵の間を移動しながら使います,기본
+쓰임,정규식,"place.{0,20}(?:bomb|mine)|deploy.{0,20}(?:mine|bomb|trap)|set ?up the",바닥에 깔아 둡니다,地面に設置します,기본
+쓰임,정규식,continu|constant|spam|primary|as often as possible|whenever (?:enemies|there are),적이 가까이 있으면 계속 씁니다,敵が近くにいれば使い続けます,기본
+쓰임,정규식,"whenever.{0,20}available|on cooldown|off cooldown",쓸 수 있을 때마다 씁니다,使えるたびに使います,기본
+쓰임,정규식,tough|tyrant|commander|coloss|\bboss|strong|elite,폭군·지휘관 같은 강한 적에게 씁니다,タイラントや指揮官などの強敵に使います,기본
+쓰임,정규식,sprint,달리기를 시작합니다,ダッシュを始めます,기본
+쓰임,정규식,reactivate|repeat|restart,다시 써서 반복합니다,もう一度使って繰り返します,기본
+쓰임,정규식,\benter\b|\bmode\b,전용 상태로 들어갑니다,専用の状態に入ります,기본
+쓰임,정규식,unique weapon,전용 무기를 꺼냅니다,専用武器を取り出します,기본
+쓰임,정규식,sweep|wipe|clear|\barea\b|\bpacks?\b,무리를 정리할 때 씁니다,群れの処理に使います,기본
+쓰임,정규식,trigger module,트리거 모듈을 켭니다,トリガーモジュールを発動させます,기본
+쓰임,정규식,stacks?\b|build up,중첩을 쌓습니다,スタックを溜めます,기본
+쓰임,정규식,spread,효과를 퍼뜨립니다,効果を広げます,기본
+쓰임,정규식,\bapply|inflict,적에게 효과를 겁니다,敵に効果を付与します,기본
+쓰임,정규식,boost|amplif|increase,효과를 강화합니다,効果を強化します,기본
+쓰임,정규식,"deal.{0,12}damage",피해를 줍니다,ダメージを与えます,기본
+동작,정규식,"^(?:switch|swap).{0,30}melee",근접 무기로 바꿔 공격합니다,近接武器に持ち替えて攻撃します,기본
+동작,정규식,"^(?:switch|swap).{0,20}weapon",무기를 바꿉니다,武器を持ち替えます,기본
+동작,정규식,"^(?:empty|unload).{0,20}(?:magazine|clip)",탄창을 비울 때까지 쏩니다,弾倉が空になるまで撃ちます,기본
+동작,정규식,"^move.{0,20}next",다음 무리로 이동합니다,次の群れへ移動します,기본
+곁들임,정규식,\+\s*(?:dodge|roll|esquive)|(?:then|and) (?:dodge|roll)\b,구르기,ローリング,기본
+제목 앞말,정규식,\bgun(?:ner|ning|s|play)?\b|\bweapon\b|총기|銃,총기,銃撃,기본
+제목 앞말,정규식,\bmelee\b|nahkampf|근접|近接,근접,近接,기본
+제목 앞말,정규식,\bsupport(?:er)?\b|서포트|サポート,지원,支援,기본
+제목 용도,정규식,\bmob(?:s|bing|ber)?\b|\bfarm(?:ing)?\b|\baoe\b|몹|雑魚,몹몰이,雑魚処理,기본
+제목 용도,정규식,\bonslaught\b|격돌|激突,격돌,激突,기본
+제목 용도,정규식,\bboss(?:es|ing|er)?\b|보스|ボス,보스전,ボス戦,기본

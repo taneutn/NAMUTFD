@@ -3,6 +3,7 @@
 import os
 import re
 import html
+import patterns
 
 E = lambda s: html.escape(str(s))
 LANGS = ('ko', 'ja')
@@ -94,44 +95,12 @@ def tree_html(t):
 
 
 # ---------------------------------------------------------------- 자료
-# 스킬 순서를 글에서 규칙으로 읽는다: (영어 단서, ko, ja). 위에 있을수록 먼저 맞춘다
-RULES = [
-    (r'resistance reduction|reduces?.{0,20}resistance', '적의 저항을 낮춥니다', '敵の耐性を下げます'),
-    (r'(?<!de)buff', '버프를 켭니다', 'バフを発動します'),
-    (r'slam|down to the ground', '적을 바닥으로 내리꽂습니다', '敵を地面に叩きつけます'),
-    (r'into the air|launch', '적을 공중으로 띄웁니다', '敵を空中に打ち上げます'),
-    (r'pull|group enemies|gather', '적을 한곳으로 끌어모읍니다', '敵を1か所に引き寄せます'),
-    (r'tough|tyrant|commander|coloss|boss|strong', '폭군·지휘관 같은 강한 적에게 씁니다', 'タイラントや指揮官などの強敵に使います'),
-    (r'enter\b|mode\b', '전용 상태로 들어갑니다', '専用の状態に入ります'),
-    (r'spam|constant|continu|whenever (?:enemies|there are)', '적이 가까이 있으면 계속 씁니다', '敵が近くにいれば使い続けます'),
-    (r'whenever.{0,20}available|on cooldown', '쓸 수 있을 때마다 씁니다', '使えるたびに使います'),
-    (r'sweep|wipe|clear|area|pack', '무리를 정리할 때 씁니다', '群れの処理に使います'),
-]
+DB = patterns.Patterns()  # 글 읽는 규칙 (용어집/패턴.csv 를 더한 것으로 app.py 가 바꾼다)
 
 
 def skill_order(text, lang):
-    """작성자 가이드의 "Skill Rotation" 아래 첫 묶음에서 스킬 번호와 쓰임을 읽는다. 확실하지 않으면 빈 목록"""
-    import re
-    lines = [x.strip() for x in str(text or '').split('\n')]
-    start = next((i for i, x in enumerate(lines) if len(x) < 70 and re.search(r'rotation|skill order|스킬 순서', x, re.I)), None)
-    if start is None:
-        return []
-    group, best = [], []
-    for x in lines[start + 1:start + 40] + ['']:
-        en = x.rsplit(' / ', 1)[-1]
-        m = re.search(r'(?:skill|comp[ée]tence)\s*#?\s*([1-5])\b', en, re.I) or re.search(r'(?:skill|comp[ée]tence)\s*#?\s*([1-5])\b', x, re.I)
-        if m and m.start() < 60:
-            group.append((m[1], en))
-        elif not x or not m:
-            if len(group) >= 2:
-                best = group
-                break
-            group = []
-    ja, out = lang == 'ja', []
-    for n, en in best:
-        rule = next((r for r in RULES if re.search(r[0], en, re.I)), None)
-        out.append((f'スキル{n}' if ja else f'{n}번 스킬') + ((('：' if ja else ': ') + rule[2 if ja else 1]) if rule else ''))
-    return out
+    """작성자 가이드에서 스킬 순서를 읽는다. 규칙은 패턴 데이터베이스에 있다"""
+    return patterns.order(text, lang, DB)[0]
 
 
 def gear_rows(d, lang):
@@ -203,16 +172,11 @@ def ancestor_block(ds, names, titles, lang):
     return {'title': title, 'head': head, 'rows': rows, 'note': auto, 'auto': auto}
 
 
-USES = [(r'\bgun(?:ner|ning|s|play)?\b|\bweapon\b', '총기', '銃撃'), (r'\bmob(?:s|bing|ber)?\b|\bfarm(?:ing)?\b|몹', '몹몰이', '雑魚処理'),
-        (r'\bonslaught\b|격돌|激突', '격돌', '激突'), (r'\bboss(?:es|ing|er)?\b|보스|ボス', '보스전', 'ボス戦')]
-
-
 def build_name(d, page, lang):
     """목록에서 구분되는 이름: 초월 모듈 + 용도(원제목에서) + 작성자. 예: 위험한 거리 총기 몹몰이 빌드 (작성자)"""
     ja = lang == 'ja'
     kind = lambda k: next((m['name'] for m in d['modules'] if m.get('kind') == k), '')
-    use = [(u[2] if ja else u[1]) for u in USES if re.search(u[0], page, re.I)]
-    gun = use.pop(0) if use and use[0] in ('총기', '銃撃') else ''
+    gun, use = ' '.join(DB.all('제목 앞말', page, lang)), DB.all('제목 용도', page, lang)
     what = ' '.join(x for x in (kind('transcendent') or ('超越なし' if ja else '노초월'), gun, ('・' if ja else '·').join(use)) if x)
     return f"{what}{'ビルド' if ja else ' 빌드'} ({d['author']})"
 

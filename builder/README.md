@@ -15,7 +15,7 @@ TFD Hub 계승자 빌드 링크를 namu tfd 형식의 빌드(ko/ja)로 만든다
 - 글꼴: Pretendard, Orbitron (SIL Open Font License)
 
 ## 자동으로 채우는 칸 (AI 없음)
-모듈, 태그, 선각자 옵션 순위·수치·페널티(`ancestorStatSelection`), 리액터 옵션(`selectedStatOptions`), 외장 부품 옵션·코어(`selectedSubStats`, `selectedCoreOptions`), 세트 효과(`setOptions`), 무기 능력, 아르케, 역배열과 그림, 스킬 순서(가이드의 Skill Rotation 을 `render.RULES` 규칙으로 읽음. `orderAuto`).
+모듈, 태그, 선각자 옵션 순위·수치·페널티(`ancestorStatSelection`), 리액터 옵션(`selectedStatOptions`), 외장 부품 옵션·코어(`selectedSubStats`, `selectedCoreOptions`), 세트 효과(`setOptions`), 무기 능력, 아르케, 역배열과 그림, 스킬 순서(가이드의 Skill Rotation 을 패턴 데이터베이스로 읽음. `orderAuto`).
 
 ## 남은 것과 고칠 방법
 1. 특징 설명(`after`): 작성자 자유 글이라 뜻을 옮기는 일은 규칙으로 안 된다. 원문은 작업기록에 있다. 대신할 수 있는 것: 페이지 자료 `totalStats`(최종 능력치)로 치명타 확률, 재사용 대기시간(-75% 상한 여부) 같은 사실을 자동 문장으로 만들기.
@@ -25,3 +25,9 @@ TFD Hub 계승자 빌드 링크를 namu tfd 형식의 빌드(ko/ja)로 만든다
 5. 조력자 능력: `fellow` 뒤의 능력 이름·설명·수치(한국어).
 6. 추천 콘텐츠: `activities`(격돌 5단계, 카렐의 함선 등).
 7. 영어·프랑스어가 아닌 형식의 가이드는 스킬 순서를 못 읽을 수 있다(그때는 비워 두고 "글이 없는 칸"에 표시).
+
+## 패턴 데이터베이스 (`patterns.py`)
+작성자 글을 읽는 규칙은 코드가 아니라 표에 있다. 기본은 `assets/patterns.csv`(업데이트로 배포), 내 규칙은 `namu tfd\용어집\패턴.csv`(먼저 쓰임).
+- 종류: 순서 제목, 순서 끝, 쓰임, 동작, 곁들임, 제목 앞말, 제목 용도. 방식: 포함 또는 정규식. 위에 있는 규칙이 먼저다.
+- 뜻을 모르는 문장은 빌드를 만들 때 `패턴.csv`에 ko, ja 가 빈 줄로 스스로 등록된다. 채우면 다음부터 읽는다. 두루 쓸 만하면 기본 표에도 옮긴다.
+- 제작자 18종의 실제 글로 시험했다. 규칙을 바꾸면 뜻이 뒤바뀐 곳이 없는지 확인한다.

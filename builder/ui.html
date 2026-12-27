@@ -41,7 +41,7 @@ a{color:var(--link)}.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.tags
 <section class="card"><h2>빌드 링크</h2>
 <textarea id="urls" placeholder="TFD Hub 계승자 빌드 링크를 한 줄에 하나씩. 계승자별로 알아서 정리됩니다"></textarea>
 <div class="row"><button class="main" id="go">빌드 만들기</button><label><input type="checkbox" id="ow"> 이미 있는 빌드도 새로 만들기</label><span style="flex:1"></span>
-<label class="meta">최신 버전 <input type="text" id="latest" style="width:100px;padding:6px 10px"></label><button id="check">버전 확인</button><button id="open">build 폴더</button><button id="cfg">올리기 설정</button></div>
+<label class="meta">최신 버전 <input type="text" id="latest" style="width:100px;padding:6px 10px"></label><button id="check">버전 확인</button><button id="rules">패턴 열기</button><button id="open">build 폴더</button><button id="cfg">올리기 설정</button></div>
 <pre id="log"></pre></section>
 <section class="card" id="set" hidden><h2>올리기 설정</h2>
 <p class="meta" id="tok"></p>
@@ -133,7 +133,7 @@ function show() {
   if (!f) { $('#view').replaceChildren(); $('#both').replaceChildren(); $('#list').replaceChildren(...[bad].filter(Boolean)); return; }
   // 앱 화면과 같은 순서: 계승자 > 빌드 목록 > 빌드
   $('#list').replaceChildren(...[bad].filter(Boolean), card(name(e, 'ko') + ' 빌드 목록', ...e.ko.builds.map((b, i) => {
-    const x = el('button', { onclick: () => { pick = i; show(); } }, el('span', {}, el('b', { textContent: `${i + 1}. ${b.name}` })), el('small', {}, b.patch, oldTag(b.patch)), e.info[i].ver.stale ? el('small', { className: 'new', textContent: '새 판 있음' }) : null, el('small', { textContent: `${e.info[i].ver.n}판 · ${e.info[i].by.replace(/ [\d.]+$/, '')}` }));
+    const x = el('button', { onclick: () => { pick = i; show(); } }, el('span', {}, el('b', { textContent: `${i + 1}. ${b.name}` })), el('small', {}, b.patch, oldTag(b.patch)), e.info[i].ver.stale ? el('small', { className: 'new', textContent: '업데이트 있음' }) : null, el('small', { textContent: `${e.info[i].ver.n}판 · ${e.info[i].by.replace(/ [\d.]+$/, '')}` }));
     x.setAttribute('aria-current', i === pick); return x;
   })));
   $('#both').replaceChildren(panel(e, f));
@@ -156,6 +156,7 @@ function show() {
 }
 
 document.querySelectorAll('#langs button').forEach(b => b.onclick = () => { L = b.dataset.l; show(); });
+$('#rules').onclick = () => window.pyOpen('패턴');
 $('#open').onclick = () => window.pyOpen('');
 $('#cfg').onclick = () => { $('#set').hidden = !$('#set').hidden; setup(); };
 $('#hide').onclick = () => { $('#token').value = ''; $('#set').hidden = true; };

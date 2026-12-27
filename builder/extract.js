@@ -46,6 +46,12 @@ async (opt) => {
     // 글 속의 줄바꿈 표시는 칸으로, 나머지 역슬래시는 없앤다
     try { return JSON.parse(un.slice(st, k + 1).replace(/\\+[nt]/g, ' ').replace(/\\+/g, '')); } catch { return []; }
   };
+  // 조력자 능력, 그래플링 유닛, 작성자 메모
+  const box = key => { const i = un.indexOf(key); if (i < 0) return ''; const st = un.indexOf('{', i); let d = 0, k = st; for (; k < Math.min(un.length, st + 60000); k++) { if (un[k] === '{') d++; else if (un[k] === '}' && !--d) break; } return un.slice(st, k + 1); };
+  out.fellow = null; out.grapple = []; out.notes = {};
+  try { const f = JSON.parse(box('"fellow":{"id"').replace(/\\+[nt]/g, ' ').replace(/\\+/g, '')); out.fellow = { name: f.name || '', level: f.level, desc: f.passive?.description || '', stats: (f.passive?.stats || []).map(x => ({ label: x.label, value: String(x.value) })) }; } catch { }
+  try { out.grapple = JSON.parse(box('"grapplingHook":{"level"')).setups.filter(x => x.unitIds.some(Boolean)).map(x => ({ name: x.name || '', type: x.maneuverTypeId, units: x.unitIds })); } catch { }
+  for (const m of box('"sectionNotes":{"').matchAll(/"([a-zA-Z]+)":"([\s\S]*?)"(?=,"[a-zA-Z]+":"|\}$)/g)) out.notes[m[1]] = m[2].replace(/\\+n/g, '\n').replace(/\\+/g, '').trim();
   out.updated = (un.match(/"dateModified":"([^"]+)"/) || [])[1] || '';   // 원본을 마지막으로 고친 때
   out.rawText = document.querySelector('main').innerText;   // 원문 전체 (작성자 가이드 포함)
   const face = head.querySelector(NX); out.face = face ? face.src : '';

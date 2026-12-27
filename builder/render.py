@@ -2,7 +2,9 @@
 """읽은 자료 -> 그림 HTML, namu tfd 빌드 항목"""
 import os
 import re
+from pathlib import Path
 import html
+import json
 import patterns
 
 E = lambda s: html.escape(str(s))
@@ -183,6 +185,27 @@ def build_name(d, page, lang):
     return f"{what}{'ビルド' if ja else ' 빌드'} ({d['author']})"
 
 
+GRAPPLE = json.loads((Path(__file__).resolve().parent / 'assets' / 'grapple.json').read_text(encoding='utf-8'))
+
+
+def helper_rows(d, lang):
+    """조력자 능력과 그래플링 유닛 4개"""
+    T, rows = lambda k, j: j if lang == 'ja' else k, []
+    f = d.get('fellow')
+    if f and (f['desc'] or f['stats']):
+        rows.append([T('조력자 능력', 'サポーターの能力'), ' '.join(x for x in (f['desc'], T(', ', '、').join(f"{s['label']} {re.sub(r'[.]0+(?=[^0-9]|$)', '', s['value'])}" for s in f['stats'])) if x)])
+    sets = d.get('grapple') or []
+    for s in sets:
+        for i, u in enumerate(s['units']):
+            m = re.fullmatch(r's4e2-grapple-(.+)-(\d)-(\d)', u or '')
+            try:
+                name, does = GRAPPLE['units'][GRAPPLE['order'][m[1]][5 * (int(m[2]) - 1) + int(m[3]) - 1]][lang]
+            except (KeyError, IndexError, TypeError):
+                continue
+            rows.append([T(f'기동 유닛 {i + 1}', f'機動ユニット{i + 1}') + (f" ({s['name']})" if len(sets) > 1 and s['name'] else ''), f'{name}{T(": ", "：")}{does}'])
+    return rows
+
+
 async def make_doc(bid, data, link, painter, imgdir):
     """구성 하나(ko, ja 자료)로 이름표와 빌드 글을 만든다. 그림은 imgdir 에 그리고 글에는 파일 이름만 적는다"""
     os.makedirs(imgdir, exist_ok=True)
@@ -223,7 +246,7 @@ async def make_doc(bid, data, link, painter, imgdir):
             rows = [[T('리액터', 'リアクター'), d['gear'][0]['name']], [T('악세사리', 'アクセサリー'), ', '.join(g['name'] for g in d['gear'][1:])]]
             rows += [[k, v] for k, v in zip([T('조력자', 'サポーター'), T('그래플링', 'グラップリング')], d['extra']) if v]
             b['gear'] = {'title': T('리액터·악세사리', 'リアクター・アクセサリー'), 'image': await draw(gear_html(d['gear']), lang, f'{p}gear'),
-                         'tables': [{'title': title, 'rows': rows + gear_rows(d, lang)}]}
+                         'tables': [{'title': title, 'rows': rows + helper_rows(d, lang) + gear_rows(d, lang)}]}
         boards, cells = [], []
         for i, x in enumerate(d['boards']):
             boards.append({'name': x['name'] if len(d['boards']) > 1 and x['name'] else title, 'image': await draw(board_html(x), lang, f'{p}a{i}'),

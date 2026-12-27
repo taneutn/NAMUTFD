@@ -145,7 +145,8 @@ function show() {
   if (miss.length) out.push(card(L === 'ja' ? '일본어에서 확인할 곳' : '한국어에서 확인할 곳', el('ul', { className: 'note', lang: 'ko' }, ...miss.map(m => el('li', { textContent: `${m['위치']}: ${m['원문']}` })))));
   out.push(card(b.name, el('p', { className: 'meta' }, b.patch, oldTag(b.patch), ' · ' + b.credit), tags(b), pic(b.image), el('p', { textContent: b.note }),
     ...(b.order?.length ? [h3(d.labels.order), el('ol', { className: 'st' }, ...b.order.map(o => el('li', { textContent: o })))] : []),
-    ...(b.swap ? [h3(d.labels.out), el('p', { textContent: b.swap.out.join(', ') }), h3(d.labels.in), el('p', { textContent: b.swap.in.join(', ') })] : []), b.after ? el('p', { textContent: b.after }) : null));
+    ...(b.swap ? [h3(d.labels.out), el('p', { textContent: b.swap.out.join(', ') }), h3(d.labels.in), el('p', { textContent: b.swap.in.join(', ') })] : []), b.after ? el('p', { textContent: b.after }) : null,
+    ...(b.guide || []).flatMap(g => [h3(g.title), el('ul', { className: 'note' }, ...g.lines.map(t => el('li', { textContent: t })))]), b.guide ? el('p', { className: 'meta', textContent: L === 'ja' ? '機械翻訳' : '기계 번역' }) : null));
   const { ancestor: a, weapon: w, gear: g, arche: c, inversion: v } = p, rank = q => el('dl', {}, ...q.rows.map(r => el('div', {}, el('dt', { textContent: r[0] }), el('dd', {}, el('b', { textContent: r[1] }), r[2] ? el('br') : null, r[2] || ''))));
   if (a) out.push(card(a.title, rank(a), a.note ? el('p', { textContent: a.note }) : null));
   for (const x of w ? [w, ...(w.more || [])] : []) out.push(card(x.title, pic(x.image), rows(x.rows), el('p', { className: 'meta' }, x.credit, oldTag(x.credit))));

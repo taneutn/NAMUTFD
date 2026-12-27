@@ -42,3 +42,26 @@
 제목 용도,정규식,\bmob(?:s|bing|ber)?\b|\bfarm(?:ing)?\b|\baoe\b|몹|雑魚,몹몰이,雑魚処理,기본
 제목 용도,정규식,\bonslaught\b|격돌|激突,격돌,激突,기본
 제목 용도,정규식,\bboss(?:es|ing|er)?\b|보스|ボス,보스전,ボス戦,기본
+특징 제목,정규식,features?\b|overview|description|characteristic|특징|特徴,,,기본
+주의 제목,정규식,warning|attention|caution|important|주의|注意,,,기본
+낱말,정규식,\bAncest(?:or|ral)(?:s)?(?: mod(?:ule)?s?)?\b,선각자 모듈,先覚者モジュール,기본
+낱말,정규식,\bCooldowns?\b,재사용 대기시간,クールタイム,기본
+낱말,정규식,\bCustom Resources?\b,특수 자원,特殊リソース,기본
+낱말,정규식,\bUnique Weapon\b,전용 무기,専用武器,기본
+낱말,정규식,\bTrigger Modules?\b,트리거 모듈,トリガーモジュール,기본
+낱말,정규식,\bRed Mods?\b,초월 모듈,超越モジュール,기본
+낱말,정규식,\bTyrants\b,폭군,タイラント,기본
+낱말,정규식,\bCommanders\b,지휘관,指揮官,기본
+낱말,정규식,\bColoss(?:us|i)\b,거신,巨神,기본
+낱말,정규식,\bSkill Critical (?:Hit )?Damage\b,스킬 치명타 배율,スキルクリティカル倍率,기본
+낱말,정규식,\bSkill Critical (?:Hit )?Rate\b,스킬 치명타 확률,スキルクリティカル率,기본
+낱말,정규식,\bCritical (?:Hit )?Damage\b,치명타 배율,クリティカル倍率,기본
+낱말,정규식,\bCritical (?:Hit )?Rate\b,치명타 확률,クリティカル率,기본
+낱말,정규식,\bTech (?:Skill )?(?:Power )?Boost(?: Ratio)?\b,공학 스킬 위력 증가율,工学スキルの威力増加率,기본
+낱말,정규식,\bFusion (?:Skill )?(?:Power )?Boost(?: Ratio)?\b,융합 스킬 위력 증가율,融合スキルの威力増加率,기본
+낱말,정규식,\bDimension (?:Skill )?(?:Power )?Boost(?: Ratio)?\b,차원 스킬 위력 증가율,次元スキルの威力増加率,기본
+낱말,정규식,\bSingular (?:Skill )?(?:Power )?Boost(?: Ratio)?\b,특이 스킬 위력 증가율,特異スキルの威力増加率,기본
+낱말,정규식,\bTech Focused\b,공학 집중,工学属性フォーカス,기본
+낱말,정규식,\bMax(?:imum)? MP\b|\bMP Max\b,최대 정신력,最大MP,기본
+낱말,정규식,\bMP\b,정신력,MP,기본
+낱말,정규식,\bHP\b,체력,HP,기본

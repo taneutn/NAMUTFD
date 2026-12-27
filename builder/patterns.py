@@ -15,7 +15,7 @@ import csv, io, re
 from pathlib import Path
 
 COLS = ['종류', '방식', '찾을 말', 'ko', 'ja', '출처']
-PLAIN = ('순서 제목', '순서 끝')  # 번역이 필요 없는 종류
+PLAIN = ('순서 제목', '순서 끝', '특징 제목', '주의 제목')  # 번역이 필요 없는 종류
 BASE = Path(__file__).resolve().parent / 'assets' / 'patterns.csv'
 NUM = r'(?:skills?\s*#?\s*)?#?[1-5](?:st|nd|rd|th)?(?:\s*skills?)?'
 JOIN = r'\s*(?:,\s*(?:and\s+)?(?:finally\s+|then\s+)?|/|&|\+|\band\b|\bor\b|\bthen\b(?:\s+use)?|→|->|=>|>)\s*(?:(?:finally|then|use)\s+)*'

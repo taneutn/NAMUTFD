@@ -8,7 +8,7 @@ import asyncio, concurrent.futures.thread, copy, datetime, json, os, re, shutil,
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.async_api import async_playwright
-import patterns, render, single, store, terms, upload
+import guide, patterns, render, single, store, terms, upload
 try:
     import updater
 except ImportError:
@@ -23,8 +23,9 @@ OUT = (HOME.parent if (HOME.parent / 'app/index.html').is_file() else HOME) / 'b
 CONF = HOME / '설정'  # 설정, 진행 기록, 오류 내용
 TERMS = HOME.parent / '용어집' / '용어집.csv'
 RULES = HOME.parent / '용어집' / '패턴.csv' if TERMS.parent.is_dir() else CONF / '패턴.csv'  # 내가 더하는 글 읽는 규칙
+PHRASES = RULES.with_name('번역.csv')  # 번역 기억. 고치면 다음부터 고친 글이 나온다
 DEFAULT_LATEST = '1.4.12'
-VERSION = '2.4.1'
+VERSION = '2.5'
 EXE_TIME = os.path.getmtime(sys.executable)
 NEED_EXE = '프로그램 파일(exe)을 새로 받아야 하는 업데이트가 있습니다'
 UPDATE = {'msg': {'': '', 'exe': NEED_EXE}.get(os.environ.get('TFD_UPDATE_NOTE', ''), '업데이트를 확인하지 못했습니다 (인터넷 확인)')}
@@ -121,7 +122,7 @@ def state():
 
 
 # ---------------------------------------------------------------- 작업기록
-SKIP = {'url', 'image', 'portrait', 'lang', 'credit', 'id'}
+SKIP = {'url', 'image', 'portrait', 'lang', 'credit', 'id', 'guide'}
 
 
 def scan(doc, gl, authors, log):
@@ -155,7 +156,8 @@ def blanks(d):
         need('패치 버전', 'patch', '빌드 페이지 맨 위')
     if not k.get('ancestors'):
         need('선각자 옵션', 'ancestor.rows, note', '원문의 작성자 가이드(Ancestor 등)')
-    need('특징 설명', 'after', '원문의 작성자 가이드(Build Features, Warning)')
+    if not guide.pick(k, render.DB):
+        need('특징 설명', 'after', '원문의 작성자 가이드(Build Features, Warning)')
     if not render.gear_rows(k, 'ko'):
         need('리액터·장비 부옵션', 'gear.tables[0].rows', '원문의 작성자 가이드, 노트')
     for miss, name in ((not k['guns'], '무기'), (not k['gear'], '장비'), (not k['boards'], '아르케 조율판'), (not k['inversions'], '역배열'), (not k['tags'], '태그')):
@@ -198,6 +200,39 @@ def carry(old, new):
         for k in store.PARTS:  # 새로 읽지 못한 칸은 있던 것을 그대로 둔다
             if o.get(k) and not n.get(k) and not any(s['image'] for _, s in store.slots({k: o[k]})):
                 n[k] = o[k]
+
+
+def tidy(doc):
+    """사람이나 AI 가 쓴 특징이 있으면 기계 번역한 특징·주의는 뺀다. 메모는 남긴다"""
+    for l in LANGS:
+        doc[l]['guide'] = [g for g in doc[l].get('guide', []) if not (doc[l].get('after') and g['kind'] in guide.TITLES)]
+        if not doc[l]['guide']:
+            del doc[l]['guide']
+
+
+async def finish(say):
+    """한도 때문에 남겨 둔 번역을 이어서 한다"""
+    left = [(x, b) for x in store.load(OUT)[0] for b in x['builds'] if b['data'].get('번역 대기') and (b['dir'] / '기록.json').is_file()]
+    if not left:
+        return False
+    db = patterns.Patterns(RULES)
+    tr, did = guide.Translator(PHRASES, terms.Glossary(RES / 'assets' / 'glossary.json', TERMS), db), False
+    for x, b in left:
+        raw = store.read(b['dir'] / '기록.json')['읽은 자료']['ko']
+        texts, wait, why = await asyncio.to_thread(guide.write, raw, tr, db, x['id'])
+        if wait >= b['data']['번역 대기']:
+            break
+        for l in LANGS:
+            b['data'][l]['guide'] = texts[l]
+        b['data'].pop('번역 대기')
+        if wait:
+            b['data']['번역 대기'] = wait
+        tidy(b['data'])
+        store.stamp(b['dir'], b['data'], f'빌드 메이커 {VERSION}')
+        store.write(b['dir'] / store.BUILD, b['data'])
+        did = True
+        await say(f"남은 번역을 {'이어서 했습니다' if wait else '마쳤습니다'}: {x['dir'].name} > {b['dir'].name}")
+    return did
 
 
 def record(dst, link, raw, log, title, blank, keep=False):
@@ -392,6 +427,17 @@ async def build(pw, url, overwrite, say):
                 head, doc = await render.make_doc(bid, d, link, Painter(paint, say), str(pics))
                 doc['구성'] = raw['ko']['setup']
                 made.append((i, raw, log, pics, head, doc))
+            tr = guide.Translator(PHRASES, gl, render.DB)
+            if guide.pick(data['ko'], render.DB):
+                await say('작성자의 특징과 메모를 옮기는 중 (무료 기계 번역)')
+                texts, wait, why = await asyncio.to_thread(guide.write, data['ko'], tr, render.DB, link['slug'])
+                if wait:
+                    await say(f'{why}. 문장 {wait}개는 다음에 켤 때 이어서 옮깁니다.')
+                for m in made:
+                    for l in LANGS:
+                        m[5][l]['guide'] = copy.deepcopy(texts[l])
+                    if wait:
+                        m[5]['번역 대기'] = wait
             names = [m[5]['ko']['name'] for m in made]
             for i, raw, log, pics, head, doc in made:  # 구성끼리 이름이 같으면 구성 이름을 붙인다
                 if names.count(names[i]) > 1:
@@ -416,6 +462,7 @@ async def build(pw, url, overwrite, say):
                 continue
             if old:
                 carry(old['data'], doc)
+            tidy(doc)
             bid, dst = store.add(OUT, x['head'] if x else head, doc, lambda p: pics / p, pics / 'face.jpg', f'빌드 메이커 {VERSION}', old, raw['ko'].get('updated', ''))
             first = first or (bid, dst)
             known = [raw[l]['author'] for l in LANGS] + [w.get('author', '') for w in raw['ko']['guns']] + [raw['ko']['setup']['name']]
@@ -622,6 +669,16 @@ async def main(argv):
                 except Exception:
                     pass
         watcher = asyncio.create_task(watch())
+
+        async def later():
+            try:
+                if '--selftest' not in argv and '--build' not in argv:
+                    async with busy:
+                        if await finish(say):
+                            await page.evaluate('window.pyState().then(s => { S = s; show(); })')
+            except Exception:  # 인터넷이 없으면 다음에 한다
+                pass
+        filler = asyncio.create_task(later())
         auto = HOME / '자동링크.txt'
         if auto.is_file():
             urls = auto.read_text(encoding='utf-8-sig').split()
@@ -630,6 +687,7 @@ async def main(argv):
             await page.evaluate("u => { document.querySelector('#urls').value = u; document.querySelector('#ow').checked = u.includes('덮어쓰기'); document.querySelector('#go').click(); }", '\n'.join(urls))
         await closed.wait()
         watcher.cancel()
+        filler.cancel()
         # 창을 닫으면 남는 프로세스 없이 끝낸다
         try:
             await asyncio.wait_for(ctx.close(), 10)

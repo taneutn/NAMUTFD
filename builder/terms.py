@@ -142,6 +142,10 @@ def localize(data, gl):
             items(x['modules'], k0['modules'], ('name', 'sub'), '모듈')
             items(x['gear'], k0['gear'], ('name', 'kind'), '장비')
             x['extra'] = [log.fix(e, lang, f'{n}번 ' + ('조력자' if i == 0 else '그래플링'), k0['extra'][i] if i < len(k0['extra']) else '') for i, e in enumerate(x['extra'])]
+            if x.get('fellow'):
+                kf = k0.get('fellow') or {'desc': '', 'stats': []}
+                x['fellow']['desc'] = log.fix(x['fellow']['desc'], lang, f'{n}번 조력자 능력', kf['desc'])
+                items(x['fellow']['stats'], kf['stats'], ('label',), '조력자 능력', names=False)
             x['tags'] = [log.fix(t, lang, f'{n}번 태그', k0['tags'][i] if len(k0['tags']) == len(x['tags']) else '') for i, t in enumerate(x['tags'])]
             for i, a in enumerate(x.get('ancestors') or []):
                 ka = (k0.get('ancestors') or [])[i] if i < len(k0.get('ancestors') or []) else {'name': '', 'options': []}

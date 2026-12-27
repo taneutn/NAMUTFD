@@ -67,7 +67,8 @@ def slots(doc):
 
 # ---------------------------------------------------------------- 버전
 CELLS = {'이름': ('name',), '패치': ('patch',), '모듈': ('image', 'swap'), '설명': ('note', 'after'), '스킬 순서': ('order',), '태그': ('tags',), '링크': ('credit', 'url'),
-         '선각자': ('ancestor',), '무기': ('weapon',), '장비': ('gear',), '아르케': ('arche',), '역배열': ('inversion',)}
+         '선각자': ('ancestor',), '무기': ('weapon',), '장비': ('gear',), '아르케': ('arche',), '역배열': ('inversion',), '특징·메모': ('guide',)}
+NONE = hashlib.sha256(json.dumps([{'guide': None}] * 2, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:10]  # 새로 생긴 칸이 빈 예전 빌드
 now = lambda: datetime.datetime.now().astimezone().isoformat(timespec='seconds')
 
 
@@ -109,7 +110,7 @@ def stamp(d, data, who, source=None):
     """내용이 바뀌었으면 판을 올리고 기록한다. source: 이번에 읽은 원본의 고친 때"""
     v, cells = dict(data.get('버전') or {}), prints(d, data)
     old = v.get('지문', {})
-    changed = [k for k in CELLS if cells[k] != old.get(k)] if old else ['처음 만듦']
+    changed = [k for k in CELLS if cells[k] != old.get(k, NONE)] if old else ['처음 만듦']
     if source is None:
         source = v.get('원본 수정', '')
     if old and not changed and source == v.get('원본 수정', ''):

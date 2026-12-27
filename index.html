@@ -14,7 +14,7 @@ const no='전용 링크로 열어 주세요 / 専用リンクから開いてく�
 if(!K)return say(no);
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 let data,buf,salt;
-try{salt=bytes(K);let pv='051918c2d3';try{pv=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).p||pv}catch{}
+try{salt=bytes(K);let pv='95187b89bc';try{pv=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).p||pv}catch{}
  const r=await fetch('payload.bin?v='+pv);if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer())}
 catch(e){return say(e&&e.name==='InvalidCharacterError'?no:'불러오지 못했어요. 새로 고침해 주세요 / 再読み込みしてください')}
 const open=async raw=>{const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);

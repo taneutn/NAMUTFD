@@ -38,6 +38,14 @@ async (opt) => {
       ancestors.push({ setup: Math.max(0, parts.filter(p => p.at < i).length - 1), name: nm ? nm[1] : '', options: JSON.parse(un.slice(st, k + 1)).options.map(o => ({ label: o.label, value: o.value, min: o.min, max: o.max, suffix: o.suffix || '', grade: o.gradeLabel || '', op: o.operatorType === 'multiply' ? '[x]' : '[+]', penalty: o.group === 'penalty' })) });
     } catch { }
   }
+  // 장비 옵션: 리액터, 외장 부품 네 개의 고른 옵션과 세트 효과 (페이지 자료의 순서: 보조 전원, 센서, 메모리, 처리 장치)
+  const arr = (key, nth) => {
+    let i = -1; for (let n = 0; n <= nth; n++) { i = un.indexOf('"' + key + '":[', i + 1); if (i < 0) return []; }
+    const st = i + key.length + 3; let d = 0, k = st;
+    for (; k < Math.min(un.length, st + 60000); k++) { if (un[k] === '[') d++; else if (un[k] === ']' && !--d) break; }
+    // 글 속의 줄바꿈 표시는 칸으로, 나머지 역슬래시는 없앤다
+    try { return JSON.parse(un.slice(st, k + 1).replace(/\\+[nt]/g, ' ').replace(/\\+/g, '')); } catch { return []; }
+  };
   out.updated = (un.match(/"dateModified":"([^"]+)"/) || [])[1] || '';   // 원본을 마지막으로 고친 때
   out.rawText = document.querySelector('main').innerText;   // 원문 전체 (작성자 가이드 포함)
   const face = head.querySelector(NX); out.face = face ? face.src : '';

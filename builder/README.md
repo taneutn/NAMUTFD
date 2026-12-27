@@ -2,11 +2,11 @@
 
 TFD Hub 계승자 빌드 링크를 namu tfd 형식의 빌드(ko/ja)로 만든다. AI를 쓰지 않는다. Edge나 Chrome이 필요하다.
 
-- `app.py` 창·읽기·작업기록 / `extract.js` 페이지에서 읽기 / `terms.py` 용어집 대조와 번역 / `render.py` 그림과 자료 / `upload.py` 앱에 올리기 / `ui.html` 화면
+- `app.py` 창·읽기·작업기록 / `extract.js` 페이지에서 읽기 / `terms.py` 용어집 대조와 번역 / `render.py` 그림과 자료 / `store.py` build 폴더 읽고 쓰기 / `upload.py` 앱에 올리기 / `ui.html` 화면
 - `assets/glossary.json` 내장 용어집. exe 옆 폴더의 `..\용어집\용어집.csv`가 있으면 그것을 먼저 쓴다.
-- 결과: `namu tfd\결과물\빌드 메이커\` (그 폴더가 없으면 exe 옆 `결과/`) (builds.json, img/, 작업기록/<id>.json, <id>_원문.md)
+- 빌드 보관함: `namu tfd\build\<계승자>\<번호. 빌드 이름>\` (`store.py`). Claude 가 만든 빌드와 같은 폴더를 쓰고, TFD Hub 링크의 8자리 번호로 같은 빌드를 알아본다. 이미 있으면 알려 주고, "이미 있는 빌드도 새로 만들기"를 켜면 채운 글을 남긴 채 고친다. 설정과 기록은 exe 옆 `설정/`.
 - 읽기는 보이지 않는 브라우저로 하고, 막히면 메시지를 띄우고 창을 연다. 브라우저 정보는 속이지 않는다.
-- 올리기: `namu tfd` 원본에 합치고 `deploy/build.py`로 암호화한 뒤 `deploy/site`의 다섯 파일만 올린다. 실패하면 원본을 되돌린다. 토큰은 Windows 계정으로 잠가 `%LOCALAPPDATA%\TFDBuildMaker\github.bin`에 둔다. 저장소에 올리지 않는다.
+- 올리기: `build/` 의 계승자를 앱 원본에 반영하고 `deploy/build.py`로 암호화한 뒤 `deploy/site`의 다섯 파일만 올린다. 실패하면 원본을 되돌린다. 토큰은 Windows 계정으로 잠가 `%LOCALAPPDATA%\TFDBuildMaker\github.bin`에 둔다. 저장소에 올리지 않는다.
 - **업데이트**: exe 는 껍데기(`launcher.py`, `updater.py`)이고 기능은 `update.json` 에 적힌 파일이다. 켤 때 Pages 의 `builder/update.json` 을 보고 바뀐 파일만 받아 sha256 을 확인한 뒤 `%LOCALAPPDATA%\TFDBuildMaker\code\v버전` 에서 켠다. 묻지 않는다. 인터넷이 없으면 있던 버전으로, 새 버전이 켜지지 않으면 전 버전으로 켠다.
 - **새 버전 내기**: 파일을 고치고 `app.py` 의 `VERSION` 을 올린 뒤 `python3 publish.py`, 커밋, 푸시. exe 는 다시 만들지 않아도 된다. 껍데기를 고쳤을 때만 `updater.SHELL` 과 `publish.py` 의 `needs` 를 함께 올리고 exe 를 다시 만든다.
 - exe 만들기: Windows, Python 3.12, `pip install playwright cryptography pyinstaller` 후 `python make_exe.py`

@@ -5,6 +5,7 @@ import base64, contextlib, ctypes, hashlib, io, json, os, re, runpy, shutil, tim
 import gzip, pathlib, secrets  # noqa: F401  deploy/build.py 가 쓰는 것 (exe 에 함께 넣기 위해)
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM  # noqa: F401
 from pathlib import Path
+import store
 
 REPO, BRANCH = 'taneutn/NAMUTFD', 'main'
 API = os.environ.get('TFD_API', 'https://api.github.com')
@@ -122,46 +123,22 @@ def check_app(app):
     return app
 
 
-def app_ids(app):
-    return [e['id'] for e in json.loads((Path(app) / 'app/data/builds.json').read_text(encoding='utf-8'))]
-
-
-def merge(app, out, entry, mode, known):
-    """mode: new(새 카드) / replace(같은 id 교체). known: 전에 올린 앱 id"""
-    f = app / 'app/data/builds.json'
-    db = json.loads(f.read_text(encoding='utf-8'))
-    ids = [e['id'] for e in db]
-    src = entry['id']
-    aid = known if known in ids else src
-    n = 1
-    if aid in ids and aid != known and mode != 'replace':
-        n = 2
-        while f'{src}{n}' in ids:
-            n += 1
-        aid = f'{src}{n}'
-    e = json.loads(json.dumps(entry, ensure_ascii=False).replace(f'img/{src}/', f'img/{aid}/'))
-    e['id'] = aid
-    if n > 1:  # 목록에서 구분되게 번호를 붙인다
-        for l, tail in (('ko', ' 간단 세팅'), ('ja', ' 簡単ビルド')):
-            e[l]['title'] = e[l]['title'].replace(tail, f' {n}{tail}')
-    dst = app / 'app/img' / aid
-    dst.mkdir(parents=True, exist_ok=True)
-    for name in sorted(set(re.findall(rf'img/{re.escape(aid)}/([^"\\]+)', json.dumps(e)))):
-        shutil.copy2(out / 'img' / src / name, dst / name)
-    db = [e if x['id'] == aid else x for x in db] if aid in ids else db + [e]
-    f.write_text(json.dumps(db, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+def merge(app, root, bid):
+    """build 폴더의 계승자 하나를 앱 원본에 반영한다"""
+    changed = store.sync(root, app, [bid])
+    e = next(x for x in store.app_db(app) if x['id'] == bid)
     # 앱 왼쪽 위의 게임 버전: 더 높은 패치가 나왔을 때만 올린다
     h = app / 'app/index.html'
     s = h.read_bytes().decode('utf-8')
     v = lambda t: [int(x) for x in re.findall(r'\d+', t)[:3]]
     m = re.search(r'(<div id="gv"[^>]*>v)([\d.]+)', s)
-    top = max((b['patch'] for b in e['ko']['builds'] if re.search(r'\d+\.\d+\.\d+', b['patch'])), key=v, default='')
+    top = max((b['patch'] for b in e['ko']['builds'] if re.search(r'\d+\.\d+\.\d+', b.get('patch', ''))), key=v, default='')
     if m and top and v(top) > v(m[2]):
         h.write_bytes((s[:m.start(2)] + '.'.join(map(str, v(top))) + s[m.end(2):]).encode('utf-8'))
-    return aid
+    return changed
 
 
-def publish(app, out, entry, mode, known, say):
+def publish(app, root, bid, say):
     app, token = check_app(app), load_token()
     if not token:
         raise UploadError('GitHub 토큰을 먼저 저장해 주세요.')
@@ -178,12 +155,12 @@ def publish(app, out, entry, mode, known, say):
     for p in keep:
         shutil.copy2(p, bak / p.name if p.parent != site else bak / ('site_' + p.name))
     try:
-        aid = merge(app, out, entry, mode, known)
+        merge(app, root, bid)
         say('배포본 만드는 중')
         with contextlib.redirect_stdout(io.StringIO()):
             runpy.run_path(str(app / 'deploy/build.py'), run_name='__main__')
         ver = json.loads((site / 'version.json').read_text(encoding='utf-8'))
-        push(site, token, base, f'Update build data ({aid})', say)
+        push(site, token, base, f'Update build data ({bid})', say)
     except BaseException as e:
         for p in keep:
             shutil.copy2(bak / p.name if p.parent != site else bak / ('site_' + p.name), p)
@@ -198,6 +175,6 @@ def publish(app, out, entry, mode, known, say):
         with contextlib.suppress(Exception):
             with urllib.request.urlopen(f'{SITE}/version.json?t={int(time.time())}', timeout=20) as r:
                 if json.loads(r.read())['p'] == ver['p']:
-                    return aid, True
+                    return True
         time.sleep(8)
-    return aid, False
+    return False

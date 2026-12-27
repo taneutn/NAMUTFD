@@ -219,6 +219,7 @@ async def make_entry(bid, data, links, painter, imgdir, gv_date):
         for i, (d, link) in enumerate(zip(data, links)):
             d = d[lang]
             n = i + 1
+            num = f'{n}. ' if len(data) > 1 else ''
             url = f"https://tfdhub.gg/{lang}/{link['path']}"
             await painter.save(modules_html(d['modules'], lang), lang, path(f'{p}m{n}'))
             trig = next((m['name'] for m in d['modules'] if m.get('kind') == 'trigger'), '')
@@ -254,13 +255,13 @@ async def make_entry(bid, data, links, painter, imgdir, gv_date):
             b = d['board']
             if b:
                 await painter.save(board_html(b), lang, path(f'{p}a{n}'))
-                boards.append({'name': f'{n}. {title}', 'image': rel(f'{p}a{n}'),
+                boards.append({'name': num + title, 'image': rel(f'{p}a{n}'),
                                'note': T('변이 세포: ', '変異細胞: ') + (', '.join(c['name'] for c in b['cells']) or T('없음', 'なし'))})
                 for c in b['cells']:
                     if [c['name'], c['desc']] not in cells:
                         cells.append([c['name'], c['desc']])
             else:
-                boards.append({'name': f'{n}. {title}', 'note': T('조율판 없음', '調律なし')})
+                boards.append({'name': num + title, 'note': T('조율판 없음', '調律なし')})
             invs.append(d['inversion'])
             if d.get('tree') and not ja:  # 글자가 없어 두 언어가 같은 그림을 쓴다
                 await painter.save(tree_html(d['tree']), lang, path(f'i{n}'))
@@ -287,7 +288,7 @@ async def make_entry(bid, data, links, painter, imgdir, gv_date):
         if all(gears):
             doc['gear'] = gears[0]
         if cols:
-            doc['inversion'] = {'title': T('역배열', '逆配列'), 'note': '', 'boards': [{'name': f"{i + 1}. {b['name']}", **trees[i]} for i, b in enumerate(builds)],
+            doc['inversion'] = {'title': T('역배열', '逆配列'), 'note': '', 'boards': [{'name': (f'{i + 1}. ' if len(data) > 1 else '') + b['name'], **trees[i]} for i, b in enumerate(builds)],
                                 'head': [T('열', '列')] + [b['name'] for b in builds],
                                 'rows': [[str(r + 1)] + [cell(x, r) for x in invs] for r in range(cols)]}
         entry[lang] = doc

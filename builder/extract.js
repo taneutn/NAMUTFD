@@ -70,11 +70,14 @@ async (opt) => {
     const h = a.getAttribute('href');
     if (!isW(a) || !a.offsetParent || out.weaponLinks.includes(h)) continue;
     out.weaponLinks.push(h);
-    if (ws) {
-      const t = lines(card(a, ws, 'a[href]')).pop() || '', k = t.lastIndexOf(' - ');   // "서리꽃 - 작성자"
-      out.weapons.push({ name: k > 0 ? t.slice(0, k) : t, author: k > 0 ? t.slice(k + 3) : '' });
-    }
   }
+  // 무기 칸은 "무기 2 / 빌드 제목 / 무기 이름 - 작성자" 순서다
+  const wt = ws ? lines(ws) : [];
+  wt.forEach((x, i) => {
+    if (!/^(무기|武器|weapon)\s*\d+$/i.test(x)) return;
+    const t = wt[i + 2] || '', k = t.lastIndexOf(' - ');
+    if (k > 0) out.weapons.push({ name: t.slice(0, k), author: t.slice(k + 3) });
+  });
 
   const g = sections().find(s => /^(반응로|reactor|リアクター)\s*\n/i.test(s.innerText.trim()));
   out.gear = []; out.extra = [];

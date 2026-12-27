@@ -1,9 +1,9 @@
 {
- "version": "1.9.2",
+ "version": "1.9.3",
  "needs": 1,
  "files": {
-  "app.py": "3a3404551db3343205be77e3fc167e2baaa318d44b27b74c971f9cff5e319efc",
-  "extract.js": "1fa1578a08cd9c731f9f523c37b804c9a403b291ed65d5685fd680e28b9aad0f",
+  "app.py": "fdd8d402d19dc1ecbcd0582feebfd4c2c58d182010132156702b7990bf116017",
+  "extract.js": "b10731a00c42a7dae164032006d128033871b0dc0b3ad9f441b646ccbe7e0c83",
   "render.py": "e6f23b2fde8ddc1fadc21a02c3adff441be3de5b82fc7d093bd2da8b26a33c1f",
   "single.py": "eba15bea3e2cd794bcdb99aa3e76e0ce65df599dcedf55d85bd4204b82b508b9",
   "terms.py": "2a1756b26ad23ed10272da3c3954612e5fe861722683c3797d93fe3de76ac650",

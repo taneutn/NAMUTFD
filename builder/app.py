@@ -23,7 +23,7 @@ OUT = (HOME.parent if (HOME.parent / 'app/index.html').is_file() else HOME) / 'b
 CONF = HOME / '설정'  # 설정, 진행 기록, 오류 내용
 TERMS = HOME.parent / '용어집' / '용어집.csv'
 DEFAULT_LATEST = '1.4.12'
-VERSION = '2.0'
+VERSION = '2.2'
 EXE_TIME = os.path.getmtime(sys.executable)
 NEED_EXE = '프로그램 파일(exe)을 새로 받아야 하는 업데이트가 있습니다'
 UPDATE = {'msg': {'': '', 'exe': NEED_EXE}.get(os.environ.get('TFD_UPDATE_NOTE', ''), '업데이트를 확인하지 못했습니다 (인터넷 확인)')}
@@ -86,6 +86,7 @@ def save_json(path, data):
 
 
 def state():
+    store.stamp_all(OUT)  # 폴더에서 직접 고친 것도 판을 올린다
     items, bad = store.load(OUT)
     try:
         live = store.app_db(upload.check_app(app_dir()))
@@ -97,7 +98,12 @@ def state():
         e['live'] = live is not None and store.app_entry(x) in live
         e['info'] = []
         for b in x['builds']:
-            info = {'dir': b['dir'].name, 'by': b['data'].get('만든 이', ''), 'missing': [], 'blank': [], 'filled': [], 'record': (b['dir'] / '원문.md').is_file()}
+            v = b['data'].get('버전') or {}
+            word, stale = store.status(b['data'])
+            twin = any(store.key(o['data']['ko'].get('url')) == store.key(b['data']['ko'].get('url')) for o in x['builds'][:x['builds'].index(b)])
+            info = {'twin': twin, 'ver': {'n': v.get('판'), 'day': store.day(v.get('고친 때')), 'who': v.get('고친 이'), 'src': store.day(v.get('원본 수정')), 'word': word, 'stale': stale,
+                            'checked': store.day((v.get('확인') or {}).get('때')), 'log': [f"{h['판']}판 · {store.day(h['때'])} · {h['누가']} · {h['패치'] or '-'} · {', '.join(h['바뀐 칸'])}" for h in v.get('기록', [])]},
+                    'dir': b['dir'].name, 'by': b['data'].get('만든 이', ''), 'missing': [], 'blank': [], 'filled': [], 'record': (b['dir'] / '원문.md').is_file()}
             try:
                 r = store.read(b['dir'] / '기록.json')
                 info.update(missing=r['번역 안 된 곳'], blank=r['비어 있는 곳'], filled=r.get('채운 칸', []))
@@ -343,7 +349,8 @@ async def build(pw, url, overwrite, say):
         if same:
             carry(same['data'], doc)
         file = lambda p: Path(tmp) / p.rsplit('/', 1)[-1]
-        bid, dst = store.add(OUT, head, doc, file, file(entry['ko']['portrait']), f'빌드 메이커 {VERSION}', same)
+        bid, dst = store.add(OUT, head, doc, file, file(entry['ko']['portrait']), f'빌드 메이커 {VERSION}', same, raw['ko'].get('updated', ''))
+        store.checked(OUT, {store.key(entry['ko']['builds'][0]['url']): {'패치': raw['ko']['patch'], '원본 수정': raw['ko'].get('updated', '')}})
     settings(latest=max([raw['ko']['patch'] or '0', load_latest()], key=vnum))
     scan(doc, gl, [raw[l]['author'] for l in LANGS] + [(raw['ko']['weapon'] or {}).get('author', '')] + [w['author'] for w in raw['ko'].get('weapons', [])], log)
     record(dst, link, raw, log, f'{dst.parent.name} {dst.name}', blanks(raw), bool(same))
@@ -354,6 +361,43 @@ async def build(pw, url, overwrite, say):
     n = next(i for i, b in enumerate(x['builds']) if b['dir'] == dst)
     await say(f"{'새로 고쳤습니다' if same else '추가했습니다'}: {where(x, x['builds'][n])}")
     return bid, n
+
+
+LOOK = """async urls => {
+  const out = {};
+  for (const [id, u] of urls) {
+    try {
+      const r = await fetch(u);
+      if (!r.ok) { out[id] = { 오류: r.status === 404 ? '원본이 삭제됨' : `확인 실패 (${r.status})` }; if (r.status === 403 || r.status === 429) break; continue; }
+      const h = await r.text(), s = new DOMParser().parseFromString(h, 'text/html').querySelector('main section');
+      const p = (s?.textContent.match(/(?:패치|업데이트)\\s*v?(\\d+\\.\\d+\\.\\d+[a-z]?)/) || [])[1], d = (h.replace(/\\\\+"/g, '"').match(/"dateModified":"([^"]+)"/) || [])[1];
+      out[id] = p || d ? { 패치: p || '', '원본 수정': d || '' } : { 오류: '확인 실패' };
+    } catch { out[id] = { 오류: '확인 실패' }; }
+    await new Promise(r => setTimeout(r, 1200));
+  }
+  return out;
+}"""
+
+
+async def check(pw, say):
+    """모든 빌드의 원본을 보고 새로 바뀐 것이 있는지 적는다. 빌드 내용은 건드리지 않는다"""
+    urls = {store.key(b['data']['ko']['url']): b['data']['ko']['url'].rstrip('\\/') for x in store.load(OUT)[0] for b in x['builds'] if store.key(b['data']['ko'].get('url'))}
+    if not urls:
+        raise Problem('확인할 빌드가 없습니다.')
+    await say(f'TFD Hub 원본 {len(urls)}개를 확인하는 중 (약 {len(urls) * 2}초)')
+    browser = await launch(pw, headless=True)
+    try:
+        page = await browser.new_page(locale='ko-KR')
+        res = await page.goto(next(iter(urls.values())), wait_until='domcontentloaded', timeout=45000)
+        if not res or res.status in (403, 429, 503):
+            raise Problem(f'사이트가 접속을 막아 확인하지 못했습니다 (코드 {res.status if res else 0}). 잠시 뒤 다시 해 주세요.')
+        found = await page.evaluate(LOOK, list(urls.items()))
+    finally:
+        await browser.close()
+    store.checked(OUT, found)
+    stale = [f"{x['dir'].name} > {b['dir'].name}: {store.status(b['data'])[0]}" for x in store.load(OUT)[0] for b in x['builds'] if store.status(b['data'])[1]]
+    fail = sum('오류' in c for c in found.values()) + len(urls) - len(found)
+    await say('\n'.join([f'새로 만들 빌드 {len(stale)}개' if stale else '모두 원본과 같습니다.' if not fail else '바뀐 것은 없습니다.', *stale] + ([f'확인하지 못한 것 {fail}개'] if fail else [])))
 
 
 # ---------------------------------------------------------------- 창
@@ -408,7 +452,7 @@ async def main(argv):
             async with busy:
                 try:
                     bid, n = await build(pw, url, overwrite, say)
-                    return {'id': bid, 'n': n, **state()}
+                    return {'id': bid, 'n': n, **await api_state()}
                 except Problem as e:
                     await say(str(e))
                     return {'error': str(e)}
@@ -417,7 +461,22 @@ async def main(argv):
                     return {'error': f'만들지 못했습니다: {str(e).splitlines()[0]} (설정 폴더의 오류.txt 참고)'}
 
         async def api_state():
-            return state()
+            s = state()
+            store.table(OUT, app_dir())
+            return s
+
+        async def api_check():
+            if busy.locked():
+                return {'error': '다른 작업이 진행 중입니다.'}
+            async with busy:
+                try:
+                    await check(pw, say)
+                    return await api_state()
+                except Problem as e:
+                    return {'error': str(e)}
+                except Exception as e:
+                    (CONF / '오류.txt').write_text(traceback.format_exc(), encoding='utf-8')
+                    return {'error': f'확인하지 못했습니다: {str(e).splitlines()[0]}'}
 
         async def api_latest(v):
             if re.fullmatch(r'\d+\.\d+\.\d+[a-z]?', v.strip()):
@@ -451,7 +510,7 @@ async def main(argv):
                 tell = lambda m: asyncio.run_coroutine_threadsafe(say(m), loop)
                 try:
                     live = await asyncio.to_thread(upload.publish, app_dir(), OUT, bid, tell)
-                    return {'live': live, **state()}
+                    return {'live': live, **await api_state()}
                 except upload.UploadError as e:
                     await say(str(e))
                     return {'error': str(e)}
@@ -460,7 +519,7 @@ async def main(argv):
                     return {'error': f'올리지 못했습니다: {e} (설정 폴더의 오류.txt 참고)'}
 
         for name, fn in (('pyBuild', api_build), ('pyState', api_state), ('pyLatest', api_latest), ('pyOpen', api_open),
-                         ('pySetup', api_setup), ('pyUpload', api_upload)):
+                         ('pySetup', api_setup), ('pyUpload', api_upload), ('pyCheck', api_check)):
             await page.expose_function(name, fn)
         await page.goto(ui)
         if test:

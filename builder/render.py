@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """읽은 자료 -> 그림 HTML, namu tfd 빌드 항목"""
 import os
+import re
 import html
 
 E = lambda s: html.escape(str(s))
@@ -202,6 +203,20 @@ def ancestor_block(ds, names, titles, lang):
     return {'title': title, 'head': head, 'rows': rows, 'note': auto, 'auto': auto}
 
 
+USES = [(r'\bgun(?:ner|ning|s|play)?\b|\bweapon\b', '총기', '銃撃'), (r'\bmob(?:s|bing|ber)?\b|\bfarm(?:ing)?\b|몹', '몹몰이', '雑魚処理'),
+        (r'\bonslaught\b|격돌|激突', '격돌', '激突'), (r'\bboss(?:es|ing|er)?\b|보스|ボス', '보스전', 'ボス戦')]
+
+
+def build_name(d, page, lang):
+    """목록에서 구분되는 이름: 초월 모듈 + 용도(원제목에서) + 작성자. 예: 위험한 거리 총기 몹몰이 빌드 (작성자)"""
+    ja = lang == 'ja'
+    kind = lambda k: next((m['name'] for m in d['modules'] if m.get('kind') == k), '')
+    use = [(u[2] if ja else u[1]) for u in USES if re.search(u[0], page, re.I)]
+    gun = use.pop(0) if use and use[0] in ('총기', '銃撃') else ''
+    what = ' '.join(x for x in (kind('transcendent') or ('超越なし' if ja else '노초월'), gun, ('・' if ja else '·').join(use)) if x)
+    return f"{what}{'ビルド' if ja else ' 빌드'} ({d['author']})"
+
+
 async def make_entry(bid, data, links, painter, imgdir, gv_date):
     os.makedirs(imgdir, exist_ok=True)
     rel = lambda n: f'img/{bid}/{n}.jpg'
@@ -224,7 +239,7 @@ async def make_entry(bid, data, links, painter, imgdir, gv_date):
             await painter.save(modules_html(d['modules'], lang), lang, path(f'{p}m{n}'))
             trig = next((m['name'] for m in d['modules'] if m.get('kind') == 'trigger'), '')
             trans = next((m['name'] for m in d['modules'] if m.get('kind') == 'transcendent'), '')
-            title = f"{trans or trig or T('기본', '基本')}{T(' 빌드', 'ビルド')} ({d['author']})"
+            title = build_name(d, data[i]['ko'].get('title', ''), lang)
             note = ' / '.join(x for x in [trans and T('초월 모듈: ', '超越モジュール: ') + trans, trig and T('트리거: ', 'トリガー: ') + trig] if x)
             builds.append({'name': title, 'patch': d['patch'] + T(' 패치', 'パッチ') if d['patch'] else T('패치 버전 표기 없음', 'パッチ表記なし'), 'image': rel(f'{p}m{n}'), 'note': note,
                            'credit': f"{d['author']} (TFD Hub)", 'url': url, 'tags': d['tags']})

@@ -9,13 +9,19 @@ build/얼티밋 헤일리/계승자.json          계승자 이름표 (id, ko, j
 같은 빌드인지는 TFD Hub 링크의 8자리 번호로 알아본다. 순서는 폴더 이름 맨 앞 번호다.
 app/data/builds.json 과 app/img/<id>/ 는 여기서 만들어지는 결과물이라 직접 고치지 않는다.
 
-명령: python3 store.py sync [id ...]   build/ 를 app/ 에 반영 (배포는 deploy/build.py)
-      python3 store.py list
+버전: 빌드.json 의 "버전" 에 판(고칠 때마다 1씩 오름), 패치, 원본 수정(TFD Hub 에서 고친 때), 기록이 있다.
+어느 쪽이 최신인지는 패치 > 원본 수정 > 판 순서로 비교한다. 판마다 글이 '판 기록/N판.json' 에 남는다.
+글이나 그림을 직접 고쳐도 다음 sync, list 때 판이 저절로 오른다. 한눈에 보는 표는 build/버전 목록.md
+
+명령: python3 store.py list                 버전 목록을 새로 쓰고 보여 준다
+      python3 store.py sync [id ...]        build/ 를 app/ 에 반영 (배포는 deploy/build.py)
+      python3 store.py diff <링크 8자리> [판 판]   두 판의 다른 글을 보여 준다 (안 적으면 마지막 두 판)
+      python3 store.py compare <A> <B>      빌드.json 두 개 중 어느 쪽이 최신인지
 """
 import copy, datetime, hashlib, json, os, re, shutil, sys, urllib.parse
 from pathlib import Path
 
-HEAD, BUILD, FACE = '계승자.json', '빌드.json', '얼굴.jpg'
+HEAD, BUILD, FACE, OLD, TABLE = '계승자.json', '빌드.json', '얼굴.jpg', '판 기록', '버전 목록.md'
 PARTS = ('ancestor', 'weapon', 'gear', 'arche', 'inversion')
 LANGS = ('ko', 'ja')
 TAIL = re.compile(r' ?(간단 세팅|簡単ビルド)$')
@@ -57,6 +63,146 @@ def slots(doc):
     for name, k in (('아르케', 'arche'), ('역배열', 'inversion')):
         out += [(name if i == 0 else f'{name}{i + 1}', b) for i, b in enumerate((doc.get(k) or {}).get('boards', []))]
     return [(n, x) for n, x in out if x and x.get('image')]
+
+
+# ---------------------------------------------------------------- 버전
+CELLS = {'이름': ('name',), '패치': ('patch',), '모듈': ('image', 'swap'), '설명': ('note', 'after'), '스킬 순서': ('order',), '태그': ('tags',), '링크': ('credit', 'url'),
+         '선각자': ('ancestor',), '무기': ('weapon',), '장비': ('gear',), '아르케': ('arche',), '역배열': ('inversion',)}
+now = lambda: datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+
+
+def patch(b):
+    m = re.search(r'\d+\.\d+\.\d+[a-z]?', b['ko'].get('patch') or '')
+    return m[0] if m else ''
+
+
+def pnum(v):
+    return [int(n) for n in re.findall(r'\d+', v or '')[:3]]
+
+
+def when(s):
+    """시각 비교용. 표준 시각으로 맞춘다"""
+    try:
+        return datetime.datetime.fromisoformat((s or '').replace('Z', '+00:00')).astimezone(datetime.timezone.utc)
+    except ValueError:
+        return datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+
+
+def day(s):
+    return when(s).astimezone().strftime('%Y-%m-%d') if s else ''
+
+
+def prints(d, data):
+    """칸마다 내용 지문. 그림은 파일 내용으로 본다"""
+    out = {}
+    for name, ks in CELLS.items():
+        x = copy.deepcopy([{k: data[l].get(k) for k in ks} for l in LANGS])
+        for one in x:
+            for _, s in slots(one):
+                f = d / s['image']
+                s['image'] = hashlib.sha256(f.read_bytes()).hexdigest() if f.is_file() else ''
+        out[name] = hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:10]
+    return out
+
+
+def stamp(d, data, who, source=None):
+    """내용이 바뀌었으면 판을 올리고 기록한다. source: 이번에 읽은 원본의 고친 때"""
+    v, cells = dict(data.get('버전') or {}), prints(d, data)
+    old = v.get('지문', {})
+    changed = [k for k in CELLS if cells[k] != old.get(k)] if old else ['처음 만듦']
+    if source is None:
+        source = v.get('원본 수정', '')
+    if old and not changed and source == v.get('원본 수정', ''):
+        return False
+    t = now()
+    v.update({'판': v.get('판', 0) + 1, '패치': patch(data), '원본 수정': source, '만든 때': v.get('만든 때', t), '고친 때': t, '고친 이': who, '지문': cells})
+    v['기록'] = ([{'판': v['판'], '때': t, '누가': who, '패치': v['패치'], '원본 수정': source, '바뀐 칸': changed or ['원본 수정일만']}] + v.get('기록', []))[:10]
+    data['버전'] = v
+    write(d / OLD / f"{v['판']}판.json", {'판': v['판'], '때': t, '누가': who, '패치': v['패치'], '원본 수정': source, **{l: data[l] for l in LANGS}})
+    write(d / BUILD, data)
+    return True
+
+
+def stamp_all(root, who='직접 고침'):
+    """폴더에서 직접 고친 빌드를 찾아 판을 올린다"""
+    return [f"{x['dir'].name} > {b['dir'].name}" for x in load(root)[0] for b in x['builds'] if stamp(b['dir'], b['data'], who)]
+
+
+def rank(data):
+    """클수록 최신"""
+    v = data.get('버전') or data
+    return pnum(v.get('패치') or patch(data)), when(v.get('원본 수정')), v.get('판', 0)
+
+
+def status(data):
+    """(표시, 다시 만들어야 하는지): 마지막으로 확인한 원본과 비교"""
+    v = data.get('버전') or {}
+    c = v.get('확인')
+    if not c:
+        return '확인 전', False
+    if c.get('오류'):
+        return c['오류'], False
+    if pnum(c['패치']) > pnum(v['패치']):
+        return f"원본이 {c['패치']}로 올라감", True
+    if v.get('원본 수정') and when(c['원본 수정']) > when(v['원본 수정']):
+        return f"원본이 {day(c['원본 수정'])}에 고쳐짐", True
+    return ('원본과 같음' if v.get('원본 수정') else '패치 같음 (원본 날짜 모름)'), False
+
+
+def checked(root, found):
+    """found: {링크 8자리: {패치, 원본 수정} 또는 {오류}} 을 빌드마다 적는다. 판은 오르지 않는다"""
+    for x in load(root)[0]:
+        for b in x['builds']:
+            c = found.get(key(b['data']['ko'].get('url')))
+            if c:
+                b['data']['버전']['확인'] = {'때': now(), **c}
+                write(b['dir'] / BUILD, b['data'])
+
+
+def table(root, app=None):
+    """build/버전 목록.md 를 새로 쓴다"""
+    items, bad = load(root)
+    live = {}
+    if app:
+        try:
+            live = {key(b['url']) + b['name']: b.get('rev') for e in app_db(app) for b in e['ko']['builds']}
+        except (OSError, ValueError):
+            pass
+    L = ['# 버전 목록', '', f'{now()} 에 저절로 쓴 표입니다. 직접 고치지 마세요. 최신 비교: 패치 > 원본 수정 > 판.', '',
+         '| 계승자 | 빌드 | 링크 번호 | 패치 | 판 | 고친 날 | 고친 이 | 원본 수정 | 원본과 비교 | 확인한 날 | 앱에 올린 판 |', '|' + '---|' * 11]
+    for x in items:
+        for b in x['builds']:
+            d, v = b['data'], b['data'].get('버전') or {}
+            L.append('| ' + ' | '.join(str(c or '-').replace('|', '/') for c in (
+                x['dir'].name, b['dir'].name, key(d['ko'].get('url')), v.get('패치'), v.get('판'), day(v.get('고친 때')), v.get('고친 이'), day(v.get('원본 수정')),
+                ('**' + status(d)[0] + '**') if status(d)[1] else status(d)[0], day((v.get('확인') or {}).get('때')), live.get(key(d['ko'].get('url')) + d['ko']['name'], '없음'))) + ' |')
+    L += [''] + ['읽지 못함: ' + b for b in bad]
+    (Path(root) / TABLE).write_text('\n'.join(L), encoding='utf-8', newline='\n')
+    return '\n'.join(L)
+
+
+def diff(b, m=None, n=None):
+    """두 판에서 다른 글"""
+    have = sorted((int(re.match(r'\d+', f.name)[0]) for f in (b['dir'] / OLD).glob('*판.json')))
+    n = n or have[-1]
+    m = m or max([h for h in have if h < n], default=n)
+    A, B = (read(b['dir'] / OLD / f'{k}판.json') for k in (m, n))
+    out = [f"{b['dir'].name}: {m}판({A['패치']}, {day(A['때'])}) -> {n}판({B['패치']}, {day(B['때'])})"]
+
+    def walk(x, y, path):
+        if x == y:
+            return
+        if isinstance(x, dict) and isinstance(y, dict):
+            for k in [*x, *(k for k in y if k not in x)]:
+                walk(x.get(k), y.get(k), f'{path}.{k}')
+        elif isinstance(x, list) and isinstance(y, list) and len(x) == len(y):
+            for i, (p, q) in enumerate(zip(x, y)):
+                walk(p, q, f'{path}[{i}]')
+        else:
+            out.append(f'{path}\n  - {x}\n  + {y}')
+    for l in LANGS:
+        walk(A[l], B[l], l)
+    return '\n'.join(out)
 
 
 # ---------------------------------------------------------------- 읽기
@@ -107,6 +253,7 @@ def entry(x, image):
             for _, s in slots(doc):
                 f = b['dir'] / s['image']
                 s['image'] = image(f) if f.is_file() else ''
+            doc['rev'] = (b['data'].get('버전') or {}).get('판', 0)  # 앱에 올라간 판
             doc['parts'] = {k: doc.pop(k) for k in PARTS if doc.get(k)}
             for k in PARTS:
                 doc.pop(k, None)
@@ -195,7 +342,7 @@ def split(e):
     return head, docs
 
 
-def add(root, head, doc, src, face=None, maker='', replace=None):
+def add(root, head, doc, src, face=None, maker='', replace=None, source=None):
     """빌드 하나를 넣는다. 계승자 폴더가 있으면 그 아래에 더한다. replace: 고칠 빌드(find 의 결과)
     돌려주는 것: (계승자 id, 빌드 폴더)"""
     root = Path(root)
@@ -210,13 +357,21 @@ def add(root, head, doc, src, face=None, maker='', replace=None):
         d.mkdir(parents=True)
     if face and not (x['dir'] / FACE).exists():
         shutil.copyfile(face, x['dir'] / FACE)
-    doc = {'만든 이': maker, '고친 때': datetime.datetime.now().isoformat(timespec='seconds'), **doc}
+    doc = {'만든 이': maker, **doc}
     if replace:
         dst = replace['dir']
+        stamp(dst, replace['data'], '직접 고침')  # 고치기 전 판을 먼저 남긴다
+        doc['버전'] = {k: v for k, v in replace['data']['버전'].items() if k != '확인'}
     else:
+        for l in LANGS:  # 이름까지 같은 빌드가 이미 있으면 번호를 붙여 구분한다
+            have, name, k = {b['data'][l]['name'] for b in x['builds']}, doc[l]['name'], 2
+            while doc[l]['name'] in have:
+                doc[l] = {**doc[l], 'name': f'{name} {k}'}
+                k += 1
         n = max([number(b['dir'])[0] for b in x['builds'] if number(b['dir'])[0] < 9999], default=0) + 1
         dst = x['dir'] / safe(f"{n}. {doc['ko']['name']}")
     data = place(dst, doc, src)
+    stamp(dst, data, maker, source)
     x['builds'] = [b for b in x['builds'] if b['dir'] != dst] + [{'dir': dst, 'data': data}]
     subtitle(x)
     write(x['dir'] / HEAD, x['head'])
@@ -230,6 +385,7 @@ def app_db(app):
 
 def sync(root, app, ids=None):
     """build/ 의 계승자를 app/ 에 반영한다. ids 를 주면 그 계승자만. 바뀐 id 목록을 돌려준다"""
+    stamp_all(root)
     app, (items, bad) = Path(app), load(root)
     if bad:
         raise ValueError('읽지 못한 파일이 있습니다: ' + ' / '.join(bad))
@@ -253,13 +409,22 @@ def sync(root, app, ids=None):
 
 
 if __name__ == '__main__':
-    A = Path(os.environ.get('TFD_APP') or Path(__file__).resolve().parent.parent)
-    if sys.argv[1:2] == ['sync']:
-        print('바뀐 계승자:', ', '.join(sync(A / 'build', A, sys.argv[2:])) or '없음')
-    else:
-        its, bad = load(A / 'build')
-        for i in its:
-            print(i['id'], i['dir'].name)
+    A, a = Path(os.environ.get('TFD_APP') or Path(__file__).resolve().parent.parent), sys.argv[1:]
+    R = A / 'build'
+    if a[:1] == ['sync']:
+        print('바뀐 계승자:', ', '.join(sync(R, A, a[1:])) or '없음')
+        table(R, A)
+    elif a[:1] == ['diff'] and len(a) > 1:
+        for i in load(R)[0]:
             for b in i['builds']:
-                print('   ', b['dir'].name, '|', b['data']['ko'].get('patch'), '|', b['data'].get('만든 이'), '|', key(b['data']['ko'].get('url')))
-        print('\n'.join(bad))
+                if key(b['data']['ko'].get('url')) == a[1]:
+                    print(diff(b, *map(int, a[2:4])))
+    elif a[:1] == ['compare'] and len(a) == 3:
+        x, y = (rank(read(p)) for p in a[1:])
+        for p, r in zip(a[1:], (x, y)):
+            print(f"{p}: 패치 {'.'.join(map(str, r[0])) or '-'}, 원본 수정 {r[1]:%Y-%m-%d %H:%M}, {r[2]}판")
+        print('같음' if x == y else f'최신: {a[1] if x > y else a[2]}')
+    else:
+        for i in stamp_all(R):
+            print('판을 올림:', i)
+        print(table(R, A))

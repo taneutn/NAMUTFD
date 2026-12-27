@@ -44,6 +44,7 @@ async (opt) => {
     // 글 속의 줄바꿈 표시는 칸으로, 나머지 역슬래시는 없앤다
     try { return JSON.parse(un.slice(st, k + 1).replace(/\\+[nt]/g, ' ').replace(/\\+/g, '')); } catch { return []; }
   };
+  out.updated = (un.match(/"dateModified":"([^"]+)"/) || [])[1] || '';   // 원본을 마지막으로 고친 때
   out.rawText = document.querySelector('main').innerText;   // 원문 전체 (작성자 가이드 포함)
   const face = head.querySelector(NX); out.face = face ? face.src : '';
 

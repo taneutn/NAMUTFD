@@ -176,100 +176,67 @@ def build_name(d, page, lang):
     """목록에서 구분되는 이름: 초월 모듈 + 용도(원제목에서) + 작성자. 예: 위험한 거리 총기 몹몰이 빌드 (작성자)"""
     ja = lang == 'ja'
     kind = lambda k: next((m['name'] for m in d['modules'] if m.get('kind') == k), '')
-    gun, use = ' '.join(DB.all('제목 앞말', page, lang)), DB.all('제목 용도', page, lang)
+    own = (d.get('setup') or {}).get('name', '')  # 구성 이름에 용도가 있으면(Mobbing, Onslaught) 그것이 맞다
+    gun = ' '.join(DB.all('제목 앞말', own, lang) or DB.all('제목 앞말', page, lang))
+    use = DB.all('제목 용도', own, lang) or DB.all('제목 용도', page, lang)
     what = ' '.join(x for x in (kind('transcendent') or ('超越なし' if ja else '노초월'), gun, ('・' if ja else '·').join(use)) if x)
     return f"{what}{'ビルド' if ja else ' 빌드'} ({d['author']})"
 
 
-async def make_entry(bid, data, links, painter, imgdir, gv_date):
+async def make_doc(bid, data, link, painter, imgdir):
+    """구성 하나(ko, ja 자료)로 이름표와 빌드 글을 만든다. 그림은 imgdir 에 그리고 글에는 파일 이름만 적는다"""
     os.makedirs(imgdir, exist_ok=True)
-    rel = lambda n: f'img/{bid}/{n}.jpg'
-    path = lambda n: os.path.join(imgdir, n + '.jpg')
-    first = data[0]['ko']
-    await painter.save(f'<div style="width:300px;height:300px;background:#141a26;display:flex;align-items:center;justify-content:center">'
-                 f'<img src="{E(first["face"])}" style="width:300px;height:300px;object-fit:cover"></div>', 'ko', path('face'))
-    entry = {'id': bid}
+
+    async def draw(html_text, lang, name):
+        await painter.save(html_text, lang, os.path.join(imgdir, name + '.jpg'))
+        return name + '.jpg'
+    await draw(f'<div style="width:300px;height:300px;background:#141a26;display:flex;align-items:center;justify-content:center">'
+               f'<img src="{E(data["ko"]["face"])}" style="width:300px;height:300px;object-fit:cover"></div>', 'ko', 'face')
+    head, doc, trees = {'id': bid}, {'자동 이름': {}}, []
     for lang in LANGS:
-        ja = lang == 'ja'
+        d, ja = data[lang], lang == 'ja'
         T = lambda k, j: j if ja else k
         p = 'j' if ja else ''
-        name = first['name'] if not ja else data[0]['ja']['name']
-        builds, weapons, gears, boards, cells, invs, anc, trees = [], [], [], [], [], [], [], []
-        for i, (d, link) in enumerate(zip(data, links)):
-            d = d[lang]
-            n = i + 1
-            num = f'{n}. ' if len(data) > 1 else ''
-            url = f"https://tfdhub.gg/{lang}/{link['path']}"
-            await painter.save(modules_html(d['modules'], lang), lang, path(f'{p}m{n}'))
-            trig = next((m['name'] for m in d['modules'] if m.get('kind') == 'trigger'), '')
-            trans = next((m['name'] for m in d['modules'] if m.get('kind') == 'transcendent'), '')
-            title = build_name(d, data[i]['ko'].get('title', ''), lang)
-            note = ' / '.join(x for x in [trans and T('초월 모듈: ', '超越モジュール: ') + trans, trig and T('트리거: ', 'トリガー: ') + trig] if x)
-            builds.append({'name': title, 'patch': d['patch'] + T(' 패치', 'パッチ') if d['patch'] else T('패치 버전 표기 없음', 'パッチ表記なし'), 'image': rel(f'{p}m{n}'), 'note': note,
-                           'credit': f"{d['author']} (TFD Hub)", 'url': url, 'tags': d['tags']})
-            order = skill_order(data[i]['ko'].get('rawText'), lang)
-            if order:
-                builds[-1].update(order=order, orderAuto=True)
-            # 선각자 모듈은 레벨이 없는 일반 칸이고 자리는 빌드마다 다르다
-            nolv = [m['name'] for m in d['modules'] if not m['level'] and m.get('kind') == 'normal']
-            anc.append(next((x for x in nolv if x.endswith(('결의', '決意'))), nolv[-1] if nolv else ''))
-
-            if d['gear']:
-                await painter.save(gear_html(d['gear']), lang, path(f'{p}gear{n}'))
-                rows = [[T('리액터', 'リアクター'), d['gear'][0]['name']], [T('악세사리', 'アクセサリー'), ', '.join(g['name'] for g in d['gear'][1:])]]
-                rows += [[k, v] for k, v in zip([T('조력자', 'サポーター'), T('그래플링', 'グラップリング')], d['extra']) if v]
-                rows += gear_rows(d, lang)
-                gears.append({'title': T('리액터·악세사리', 'リアクター・アクセサリー'), 'image': rel(f'{p}gear{n}'), 'tables': [{'title': title, 'rows': rows}]})
-            else:
-                gears.append(None)
-
-            w = d['weapon']
-            if w:
-                await painter.save(modules_html(w['modules'], lang), lang, path(f'{p}w{n}'))
-                weapons.append({'title': T('무기 모듈: ', '武器モジュール: ') + (w['name'] or w['title']), 'image': rel(f'{p}w{n}'),
-                                'rows': w['rows'], 'credit': f"{w['author']} ({w['patch']})", 'url': w['url']})
-            else:
-                weapons.append(None)
-
-            b = d['board']
-            if b:
-                await painter.save(board_html(b), lang, path(f'{p}a{n}'))
-                boards.append({'name': num + title, 'image': rel(f'{p}a{n}'),
-                               'note': T('변이 세포: ', '変異細胞: ') + (', '.join(c['name'] for c in b['cells']) or T('없음', 'なし'))})
-                for c in b['cells']:
-                    if [c['name'], c['desc']] not in cells:
-                        cells.append([c['name'], c['desc']])
-            else:
-                boards.append({'name': num + title, 'note': T('조율판 없음', '調律なし')})
-            invs.append(d['inversion'])
-            if d.get('tree') and not ja:  # 글자가 없어 두 언어가 같은 그림을 쓴다
-                await painter.save(tree_html(d['tree']), lang, path(f'i{n}'))
-            trees.append({'image': rel(f'i{n}')} if data[i]['ko'].get('tree') else {})
-
-        cols = max((len(x) for x in invs), default=0)
-        cell = lambda inv, r: f"{inv[r][0]}{T(': ', '：')}{inv[r][1]}" if r < len(inv) else '-'
-        patches = '·'.join(sorted({data[i]['ko']['patch'] or T('버전 표기 없음', '不明') for i in range(len(data))}, reverse=True))
-        doc = {
-            'lang': lang,
-            'title': T(f'{name} 간단 세팅', f'{name} 簡単ビルド'),
-            'subtitle': T(f'퍼스트 디센던트 · TFD Hub 빌드 ({patches} 패치 작성) · {gv_date} 정리', f'The First Descendant · TFD Hubのビルド（{patches}パッチ作成）· {gv_date}作成'),
-            'lead': T('빌드를 고르세요.', 'ビルドを選んでください。'),
-            'labels': T({'order': '스킬 순서', 'source': '출처', 'out': '빼는 모듈', 'in': '넣는 모듈'}, {'order': 'スキル順', 'source': '出典', 'out': '外すモジュール', 'in': '入れるモジュール'}),
-            'builds': builds,
-            'portrait': f'img/{bid}/face.jpg',
-            'sources': [{'text': T(f'{i + 1}번 빌드', f'{i + 1}番ビルド'), 'url': x['url']} for i, x in enumerate(builds)],
-            'ancestor': ancestor_block([x[lang] for x in data], anc, [b['name'] for b in builds], lang),
-            'arche': {'title': T('아르케 조율', 'アルケー調律'), 'note': '', 'boards': boards, 'cells_title': T('변이 세포 효과', '変異細胞の効果'), 'cells': cells},
-            'weapons': weapons, 'gears': gears,
-        }
-        if all(weapons):
-            doc['weapon'] = weapons[0]
-        if all(gears):
-            doc['gear'] = gears[0]
-        if cols:
-            doc['inversion'] = {'title': T('역배열', '逆配列'), 'note': '', 'boards': [{'name': (f'{i + 1}. ' if len(data) > 1 else '') + b['name'], **trees[i]} for i, b in enumerate(builds)],
-                                'head': [T('열', '列')] + [b['name'] for b in builds],
-                                'rows': [[str(r + 1)] + [cell(x, r) for x in invs] for r in range(cols)]}
-        entry[lang] = doc
-    entry['use'] = [{'inv': i} for i in range(len(data))]
-    return entry
+        head[lang] = {'lang': lang, 'title': T(f"{d['name']} 간단 세팅", f"{d['name']} 簡単ビルド"), 'subtitle': '', 'lead': T('빌드를 고르세요.', 'ビルドを選んでください。'),
+                      'labels': T({'order': '스킬 순서', 'source': '출처', 'out': '빼는 모듈', 'in': '넣는 모듈'}, {'order': 'スキル順', 'source': '出典', 'out': '外すモジュール', 'in': '入れるモジュール'})}
+        trig = next((m['name'] for m in d['modules'] if m.get('kind') == 'trigger'), '')
+        trans = next((m['name'] for m in d['modules'] if m.get('kind') == 'transcendent'), '')
+        title = build_name(d, data['ko'].get('title', ''), lang)
+        doc['자동 이름'][lang] = title
+        b = doc[lang] = {'name': title, 'patch': d['patch'] + T(' 패치', 'パッチ') if d['patch'] else T('패치 버전 표기 없음', 'パッチ表記なし'),
+                         'image': await draw(modules_html(d['modules'], lang), lang, f'{p}m'),
+                         'note': ' / '.join(x for x in [trans and T('초월 모듈: ', '超越モジュール: ') + trans, trig and T('트리거: ', 'トリガー: ') + trig] if x),
+                         'credit': f"{d['author']} (TFD Hub)", 'url': f"https://tfdhub.gg/{lang}/{link['path']}", 'tags': d['tags']}
+        order = skill_order(data['ko'].get('rawText'), lang)
+        if order:
+            b.update(order=order, orderAuto=True)
+        # 선각자 모듈은 레벨이 없는 일반 칸이고 자리는 빌드마다 다르다
+        nolv = [m['name'] for m in d['modules'] if not m['level'] and m.get('kind') == 'normal']
+        b['ancestor'] = ancestor_block([d], [next((x for x in nolv if x.endswith(('결의', '決意'))), nolv[-1] if nolv else '')], [title], lang)
+        guns = []
+        for i, w in enumerate(d['guns']):
+            guns.append({'title': T('무기 모듈: ', '武器モジュール: ') + (w['name'] or w['title']), 'image': await draw(modules_html(w['modules'], lang), lang, f'{p}w{i}'),
+                         'rows': w['rows'], 'credit': f"{w['author']} ({w['patch']})", 'url': w['url']})
+        if guns:
+            b['weapon'] = {**guns[0], **({'more': guns[1:]} if guns[1:] else {})}
+        if d['gear']:
+            rows = [[T('리액터', 'リアクター'), d['gear'][0]['name']], [T('악세사리', 'アクセサリー'), ', '.join(g['name'] for g in d['gear'][1:])]]
+            rows += [[k, v] for k, v in zip([T('조력자', 'サポーター'), T('그래플링', 'グラップリング')], d['extra']) if v]
+            b['gear'] = {'title': T('리액터·악세사리', 'リアクター・アクセサリー'), 'image': await draw(gear_html(d['gear']), lang, f'{p}gear'),
+                         'tables': [{'title': title, 'rows': rows + gear_rows(d, lang)}]}
+        boards, cells = [], []
+        for i, x in enumerate(d['boards']):
+            boards.append({'name': x['name'] if len(d['boards']) > 1 and x['name'] else title, 'image': await draw(board_html(x), lang, f'{p}a{i}'),
+                           'note': T('변이 세포: ', '変異細胞: ') + (', '.join(c['name'] for c in x['cells']) or T('없음', 'なし'))})
+            cells += [c for c in ([c['name'], c['desc']] for c in x['cells']) if c not in cells]
+        b['arche'] = {'title': T('아르케 조율', 'アルケー調律'), 'note': '', 'boards': boards or [{'name': title, 'note': T('조율판 없음', '調律なし')}],
+                      'cells_title': T('변이 세포 효과', '変異細胞の効果'), 'cells': cells}
+        inv = d['inversions']
+        if inv:
+            if not ja:  # 글자가 없어 두 언어가 같은 그림을 쓴다
+                trees = [await draw(tree_html(v['tree']), lang, f'i{i}') if v.get('tree') else '' for i, v in enumerate(inv)]
+            names = [v['name'] if len(inv) > 1 and v['name'] else title for v in inv]
+            cell = lambda v, k: f"{v['rows'][k][0]}{T(': ', '：')}{v['rows'][k][1]}" if k < len(v['rows']) else '-'
+            b['inversion'] = {'title': T('역배열', '逆配列'), 'note': '', 'boards': [{'name': n, **({'image': trees[i]} if i < len(trees) and trees[i] else {})} for i, n in enumerate(names)],
+                              'head': [T('열', '列')] + names, 'rows': [[str(k + 1)] + [cell(v, k) for v in inv] for k in range(max(len(v['rows']) for v in inv))]}
+    return head, doc

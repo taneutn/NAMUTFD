@@ -155,22 +155,19 @@ def localize(data, gl):
                         items(p[key], kg['parts'][i][key] if i < len(kg.get('parts', [])) else [], ('label',), '외장 부품 옵션', names=False)
                 for i, s in enumerate(go['sets']):
                     items(s, kg['sets'][i] if i < len(kg.get('sets', [])) else [], ('name', 'effect'), '세트 효과', names=False)
-            if x['board']:
-                items(x['board']['cells'], (k0['board'] or {}).get('cells', []), ('name', 'desc'), '변이 세포')
-            same = len(x['inversion']) == len(k0['inversion'])
-            x['inversion'] = [[log.fix(a, lang, f'{n}번 역배열 {i + 1}열 이름', k0['inversion'][i][0] if same else ''),
-                               log.fix(b, lang, f'{n}번 역배열 {i + 1}열 효과', k0['inversion'][i][1] if same else '')] for i, (a, b) in enumerate(x['inversion'])]
-            w = x['weapon']
-            if w:
-                kw = k0['weapon'] or {'modules': [], 'abilities': [], 'name': ''}
-                w['name'] = log.fix(w['name'], lang, f'{n}번 무기 이름', kw['name'])
+            for i, b in enumerate(x['boards']):
+                kb = k0['boards'][i] if i < len(k0['boards']) else {'cells': []}
+                items(b['cells'], kb['cells'], ('name', 'desc'), '변이 세포')
+            for s, v in enumerate(x['inversions']):
+                kv = k0['inversions'][s]['rows'] if s < len(k0['inversions']) else []
+                same = len(v['rows']) == len(kv)
+                v['rows'] = [[log.fix(a, lang, f'{n}번 역배열 {i + 1}열 이름', kv[i][0] if same else ''),
+                              log.fix(b, lang, f'{n}번 역배열 {i + 1}열 효과', kv[i][1] if same else '')] for i, (a, b) in enumerate(v['rows'])]
+            for q, w in enumerate(x['guns']):
+                kw = k0['guns'][q] if q < len(k0['guns']) else {'modules': [], 'abilities': [], 'name': ''}
+                w['name'] = log.fix(w['name'], lang, f'{n}번 무기 {q + 1} 이름', kw['name'])
                 items(w['modules'], kw['modules'], ('name', 'sub'), '무기 모듈')
-                rows = []
+                w['rows'] = []
                 for i, lines in enumerate(w['abilities']):
-                    rows += ability(lines, log, lang, f'{n}번 무기 능력', kw['abilities'][i] if len(kw['abilities']) == len(w['abilities']) else None)
-                w['rows'] = rows
-                for i, o in enumerate((x.get('weapons') or [])[1:], 1):  # 두 번째 무기부터는 이름만 적는다
-                    ko = (k0.get('weapons') or [])
-                    nm = log.fix(o['name'], lang, f'{n}번 빌드 무기 {i + 1}', ko[i]['name'] if i < len(ko) else '')
-                    rows.append([f'武器{i + 1}' if lang == 'ja' else f'무기 {i + 1}', nm + (f" ({o['author']})" if o['author'] else '')])
+                    w['rows'] += ability(lines, log, lang, f'{n}번 무기 {q + 1} 능력', kw['abilities'][i] if len(kw['abilities']) == len(w['abilities']) else None)
     return log

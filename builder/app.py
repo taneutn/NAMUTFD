@@ -24,7 +24,7 @@ CONF = HOME / '설정'  # 설정, 진행 기록, 오류 내용
 TERMS = HOME.parent / '용어집' / '용어집.csv'
 RULES = HOME.parent / '용어집' / '패턴.csv' if TERMS.parent.is_dir() else CONF / '패턴.csv'  # 내가 더하는 글 읽는 규칙
 DEFAULT_LATEST = '1.4.12'
-VERSION = '2.3'
+VERSION = '2.4'
 EXE_TIME = os.path.getmtime(sys.executable)
 NEED_EXE = '프로그램 파일(exe)을 새로 받아야 하는 업데이트가 있습니다'
 UPDATE = {'msg': {'': '', 'exe': NEED_EXE}.get(os.environ.get('TFD_UPDATE_NOTE', ''), '업데이트를 확인하지 못했습니다 (인터넷 확인)')}
@@ -101,8 +101,8 @@ def state():
         for b in x['builds']:
             v = b['data'].get('버전') or {}
             word, stale = store.status(b['data'])
-            twin = any(store.key(o['data']['ko'].get('url')) == store.key(b['data']['ko'].get('url')) for o in x['builds'][:x['builds'].index(b)])
-            info = {'twin': twin, 'ver': {'n': v.get('판'), 'day': store.day(v.get('고친 때')), 'who': v.get('고친 이'), 'src': store.day(v.get('원본 수정')), 'word': word, 'stale': stale,
+            g = b['data'].get('구성') or {}
+            info = {'setup': f"{g.get('name') or g['n']} ({g['total']}개 중 {g['n']}번째)" if g.get('total', 1) > 1 else '', 'ver': {'n': v.get('판'), 'day': store.day(v.get('고친 때')), 'who': v.get('고친 이'), 'src': store.day(v.get('원본 수정')), 'word': word, 'stale': stale,
                             'checked': store.day((v.get('확인') or {}).get('때')), 'log': [f"{h['판']}판 · {store.day(h['때'])} · {h['누가']} · {h['패치'] or '-'} · {', '.join(h['바뀐 칸'])}" for h in v.get('기록', [])]},
                     'dir': b['dir'].name, 'by': b['data'].get('만든 이', ''), 'missing': [], 'blank': [], 'filled': [], 'record': (b['dir'] / '원문.md').is_file()}
             try:
@@ -158,7 +158,7 @@ def blanks(d):
     need('특징 설명', 'after', '원문의 작성자 가이드(Build Features, Warning)')
     if not render.gear_rows(k, 'ko'):
         need('리액터·장비 부옵션', 'gear.tables[0].rows', '원문의 작성자 가이드, 노트')
-    for miss, name in ((not k['weapon'], '무기'), (not k['gear'], '장비'), (not k['board'], '아르케 조율판'), (not k['inversion'], '역배열'), (not k.get('tree'), '역배열 그림'), (not k['tags'], '태그')):
+    for miss, name in ((not k['guns'], '무기'), (not k['gear'], '장비'), (not k['boards'], '아르케 조율판'), (not k['inversions'], '역배열'), (not k['tags'], '태그')):
         if miss:
             need(name, '(없음)', '빌드 페이지에 없거나 읽지 못함')
     return out
@@ -182,7 +182,8 @@ def carry(old, new):
     """같은 링크를 다시 만들 때 사람이나 AI 가 채워 둔 글을 잃지 않게 옮긴다"""
     for l in LANGS:
         o, n = old[l], new[l]
-        n['name'] = o['name']
+        if o['name'] != (old.get('자동 이름') or {}).get(l):  # 사람이나 AI 가 지은 이름은 지킨다
+            n['name'] = o['name']
         if o.get('order') and not o.get('orderAuto'):  # 규칙으로 읽은 순서보다 직접 채운 글이 낫다
             n['order'] = o['order']; n.pop('orderAuto', None)
         if o.get('after'):
@@ -221,8 +222,8 @@ def record(dst, link, raw, log, title, blank, keep=False):
           '\n## 용어집과 다른 이름', row(log.diff, lambda m: f"{m['위치']}: {m['ko']} → 페이지 {m['페이지']}, 용어집 {', '.join(m['용어집'])}"),
           '\n## 자동으로 번역한 것', row(log.done, lambda m: f"[{m['언어']}] {m['원문']} → {m['번역']}"),
           f"\n## 원문\n{url}\n{k['title']} · {k['author']} · {k['patch']}\n\n```\n{k.get('rawText', '')}\n```"]
-    if k['weapon']:
-        md += [f"\n### 무기 원문\n```\n{k['weapon'].get('rawText', '')}\n```"]
+    for w in k['guns']:
+        md += [f"\n### 무기 원문: {w['name']}\n```\n{w.get('rawText', '')}\n```"]
     (dst / '원문.md').write_text('\n'.join(md), encoding='utf-8')
 
 
@@ -271,21 +272,56 @@ async def collect(page, link, say, hidden=False):
         res[lang] = await read_page(page, f"https://tfdhub.gg/{lang}/{link['path']}", 'descendant', lang, hidden)
     if not res['ko']['modules']:
         raise Problem('모듈을 읽지 못했습니다. 사이트 구조가 바뀐 것 같습니다.')
-    wl = res['ko']['weaponLinks'][:1]
     for lang in LANGS:
-        res[lang]['weapon'] = None
-        if wl:
-            await say(f'무기 페이지 읽는 중 ({lang})')
-            url = 'https://tfdhub.gg' + re.sub(r'^/(ko|ja|en)/', f'/{lang}/', wl[0])
+        res[lang]['guns'] = []
+    for n, wl in enumerate(res['ko']['weaponLinks'][:4], 1):
+        both = {}
+        for lang in LANGS:
+            await say(f'무기 페이지 읽는 중 ({n}번 무기, {lang})')
+            url = 'https://tfdhub.gg' + re.sub(r'^/(ko|ja|en)/', f'/{lang}/', wl)
             try:
                 w = await read_page(page, url, 'weapon', lang, hidden)
-                w['url'] = url
-                res[lang]['weapon'] = w if w['modules'] else None
+                if w['modules']:
+                    both[lang] = {**w, 'url': url}
             except Blocked:
                 raise
             except Exception as ex:
                 await say('무기 페이지를 읽지 못해 건너뜁니다: ' + str(ex).splitlines()[0])
+        if len(both) == len(LANGS):
+            for lang in LANGS:
+                res[lang]['guns'].append(both[lang])
     return res
+
+
+def variants(data):
+    """한 페이지의 모듈 구성마다 자료 하나로 나눈다. 아르케와 역배열은 이름이 같은 것(없으면 순서가 같은 것)만, 짝이 없으면 전부 넣는다"""
+    norm = lambda s: re.sub(r'\W+', '', s or '').lower()
+    ko, out = data['ko'], []
+    sets = ko['setups']
+    n = min(len(data[l]['setups']) for l in LANGS)
+
+    def mine(i, key):
+        """이 구성이 쓸 순번. ko 를 기준으로 정해 두 언어가 어긋나지 않게 한다"""
+        xs, idx = ko[key], range(len(ko[key]))
+        if len(sets) > 1 and len(xs) > 1:
+            hit = [m for m, x in enumerate(xs) if norm(x['name']) and norm(x['name']) == norm(sets[i]['name'])]
+            idx = hit or ([i] if len(xs) == len(sets) else idx)
+        keep, seen = [], []
+        for m in idx:  # 내용이 똑같은 벌은 한 번만
+            body = {k: v for k, v in xs[m].items() if k != 'name'}
+            if body not in seen:
+                seen.append(body)
+                keep.append(m)
+        return keep
+    for i in range(n):
+        use, one = {k: mine(i, k) for k in ('boards', 'inversions')}, {}
+        for l in LANGS:
+            d, s = data[l], data[l]['setups'][i]
+            one[l] = copy.deepcopy({**{k: v for k, v in d.items() if k != 'setups'}, 'modules': s['modules'], 'ancestors': s['ancestors'],
+                                    'setup': {'id': sets[i]['id'], 'name': sets[i]['name'] if n > 1 else '', 'n': i + 1, 'total': max(n, ko.get('setupTotal', 1))},
+                                    **{k: [d[k][m] for m in v if m < len(d[k])] for k, v in use.items()}})
+        out.append(one)
+    return out
 
 
 class Painter:
@@ -304,18 +340,21 @@ class Painter:
 
 # ---------------------------------------------------------------- 만들기
 async def build(pw, url, overwrite, say):
-    """링크 하나를 읽어 build/<계승자>/<빌드>/ 를 만든다. (계승자 id, 빌드 순번) 을 돌려준다"""
+    """링크 하나를 읽어 build/<계승자>/<빌드>/ 를 만든다. 모듈 구성이 여러 개면 구성마다 만든다. (계승자 id, 빌드 순번) 을 돌려준다"""
     if not url.strip():
         raise Problem('링크를 넣어 주세요.')
     link = parse_link(url)
+    link_url = 'https://tfdhub.gg/ko/' + link['path']
     where = lambda x, b: f"{x['dir'].name} > {b['dir'].name}"
-    x, same = store.find(store.load(OUT)[0], 'https://tfdhub.gg/ko/' + link['path'])
-    if same and not overwrite:
-        await say(f'이미 있는 빌드입니다: {where(x, same)}\n다시 만들려면 "이미 있는 빌드도 새로 만들기"를 켜고 눌러 주세요.')
-        return x['id'], x['builds'].index(same)
+    x, same = store.find(store.load(OUT)[0], link_url)
+    total = max(((b['data'].get('구성') or {}).get('total', 0) for b in same), default=0)
+    if same and not overwrite and total and len(same) >= total:
+        await say('이미 있는 빌드입니다: ' + ', '.join(where(x, b) for b in same) + '\n다시 만들려면 "이미 있는 빌드도 새로 만들기"를 켜고 눌러 주세요.')
+        return x['id'], x['builds'].index(same[0])
 
     browser = await launch(pw, headless=True)
     painter_browser = None
+    made = []
     with tempfile.TemporaryDirectory(prefix='tfdbuild-', ignore_cleanup_errors=True) as tmp:
         try:
             size = {'viewport': {'width': 1500, 'height': 1000}, 'locale': 'ko-KR'}
@@ -329,10 +368,11 @@ async def build(pw, url, overwrite, say):
                 page = await browser.new_page(**size)
                 data = await collect(page, link, say)
             await browser.close()  # 다 읽었으면 창을 바로 닫는다
-            await say('용어집과 대조해 번역하는 중')
-            raw = copy.deepcopy(data)
-            gl = terms.Glossary(RES / 'assets' / 'glossary.json', TERMS)
-            log = terms.localize([data], gl)
+            raws = variants(data)
+            if len(raws) > 1:
+                await say(f'모듈 구성 {len(raws)}개를 찾았습니다: ' + ', '.join(r['ko']['setup']['name'] or str(i + 1) for i, r in enumerate(raws)))
+            if len(raws) < data['ko'].get('setupTotal', 1):
+                await say(f"주의: 모듈 구성 {data['ko']['setupTotal']}개 가운데 {len(raws)}개만 읽었습니다.")
             try:
                 render.DB = patterns.Patterns(RULES)
             except (OSError, ValueError, KeyError) as e:
@@ -340,42 +380,61 @@ async def build(pw, url, overwrite, say):
                 await say(f'패턴.csv 를 읽지 못해 기본 규칙만 씁니다: {e}')
             for b in render.DB.bad:
                 await say(f'패턴.csv 에 잘못 쓴 규칙이 있어 건너뜁니다: {b}')
-            await say('그림 그리는 중')
+            await say('용어집과 대조해 번역하고 그림 그리는 중')
             painter_browser = await launch(pw, headless=True)
             paint = await painter_browser.new_page(viewport={'width': 1300, 'height': 900}, device_scale_factor=1.25)
             bid = re.sub(r'[^a-z0-9]', '', re.sub(r'^ultimate-', '', link['slug']).lower()) or 'build'
-            entry = await render.make_entry(bid, [data], [link], Painter(paint, say), tmp, datetime.date.today().isoformat())
+            gl = terms.Glossary(RES / 'assets' / 'glossary.json', TERMS)
+            for i, raw in enumerate(raws):
+                d = copy.deepcopy(raw)
+                log = terms.localize([d], gl)
+                pics = Path(tmp) / str(i)
+                head, doc = await render.make_doc(bid, d, link, Painter(paint, say), str(pics))
+                doc['구성'] = raw['ko']['setup']
+                made.append((i, raw, log, pics, head, doc))
+            names = [m[5]['ko']['name'] for m in made]
+            for i, raw, log, pics, head, doc in made:  # 구성끼리 이름이 같으면 구성 이름을 붙인다
+                if names.count(names[i]) > 1:
+                    for l in LANGS:
+                        doc[l]['name'] += f" - {raw['ko']['setup']['name'] or i + 1}"
+                        doc['자동 이름'][l] = doc[l]['name']
         finally:
             await browser.close()
             if painter_browser:
                 await painter_browser.close()
 
         # 모두 성공했을 때만 build 폴더를 바꾼다. 읽는 사이 바뀌었을 수 있으니 다시 찾는다
-        head, [doc] = store.split(entry)
-        x, same = store.find(store.load(OUT)[0], entry['ko']['builds'][0]['url'])
-        if x:
-            head = x['head']
-        if same:
-            carry(same['data'], doc)
-        file = lambda p: Path(tmp) / p.rsplit('/', 1)[-1]
-        bid, dst = store.add(OUT, head, doc, file, file(entry['ko']['portrait']), f'빌드 메이커 {VERSION}', same, raw['ko'].get('updated', ''))
-        store.checked(OUT, {store.key(entry['ko']['builds'][0]['url']): {'패치': raw['ko']['patch'], '원본 수정': raw['ko'].get('updated', '')}})
-    settings(latest=max([raw['ko']['patch'] or '0', load_latest()], key=vnum))
-    scan(doc, gl, [raw[l]['author'] for l in LANGS] + [(raw['ko']['weapon'] or {}).get('author', '')] + [w['author'] for w in raw['ko'].get('weapons', [])], log)
-    record(dst, link, raw, log, f'{dst.parent.name} {dst.name}', blanks(raw), bool(same))
-    a = raw['ko'].get('ancestors') or []
-    await say('선각자: ' + (', '.join(f"{y['name']} 옵션 {len(y['options'])}개" for y in a) or '작성자가 옵션을 적지 않아 모듈 이름만 넣었습니다'))
+        first = None
+        for i, raw, log, pics, head, doc in made:
+            x, same = store.find(store.load(OUT)[0], link_url)
+            old = store.pick(same, raw['ko']['setup']['id'], i)
+            if old and not overwrite:
+                old['data']['구성'] = doc['구성']  # 내용은 두고 어느 구성인지만 적는다
+                store.write(old['dir'] / store.BUILD, old['data'])
+                await say(f'이미 있어 그대로 두었습니다: {where(x, old)}')
+                first = first or (x['id'], old['dir'])
+                continue
+            if old:
+                carry(old['data'], doc)
+            bid, dst = store.add(OUT, x['head'] if x else head, doc, lambda p: pics / p, pics / 'face.jpg', f'빌드 메이커 {VERSION}', old, raw['ko'].get('updated', ''))
+            first = first or (bid, dst)
+            known = [raw[l]['author'] for l in LANGS] + [w.get('author', '') for w in raw['ko']['guns']] + [raw['ko']['setup']['name']]
+            scan(doc, gl, known + [v['name'] for k in ('boards', 'inversions') for v in raw['ko'][k]], log)
+            record(dst, link, raw, log, f'{dst.parent.name} {dst.name}', blanks(raw), bool(old))
+            a = raw['ko'].get('ancestors') or []
+            await say(f"{'새로 고쳤습니다' if old else '추가했습니다'}: {dst.parent.name} > {dst.name}\n  선각자: " + (', '.join(f"{y['name']} 옵션 {len(y['options'])}개" for y in a) or '옵션이 적혀 있지 않아 모듈 이름만')
+                      + f" · 무기 {len(raw['ko']['guns'])}개 · 아르케 {len(raw['ko']['boards'])}벌 · 역배열 {len(raw['ko']['inversions'])}벌 · 번역 확인 {len(log.missing)}곳")
+    ko = data['ko']
+    store.checked(OUT, {store.key(link_url): {'패치': ko['patch'], '원본 수정': ko.get('updated', ''), '구성': ko.get('setupTotal', 1)}})
+    settings(latest=max([ko['patch'] or '0', load_latest()], key=vnum))
     try:
-        k = render.DB.learn(patterns.order(raw['ko'].get('rawText'), 'ko', render.DB)[1], f"{link['slug']} {store.key(entry['ko']['builds'][0]['url'])}")
+        k = render.DB.learn(patterns.order(ko.get('rawText'), 'ko', render.DB)[1], f"{link['slug']} {store.key(link_url)}")
         if k:
             await say(f'뜻을 모르는 문장 {k}개를 패턴 데이터베이스에 등록했습니다. "패턴 열기"에서 ko, ja 칸을 채우면 다음부터 읽습니다.')
     except OSError:
         await say('패턴.csv 가 다른 프로그램(엑셀 등)에 열려 있어 새 문장을 등록하지 못했습니다.')
-    await say(f'번역 {len(log.done)}곳을 채웠고, 확인이 필요한 곳은 {len(log.missing)}곳입니다.')
-    x = next(y for y in store.load(OUT)[0] if y['id'] == bid)
-    n = next(i for i, b in enumerate(x['builds']) if b['dir'] == dst)
-    await say(f"{'새로 고쳤습니다' if same else '추가했습니다'}: {where(x, x['builds'][n])}")
-    return bid, n
+    x = next(y for y in store.load(OUT)[0] if y['id'] == first[0])
+    return first[0], next(i for i, b in enumerate(x['builds']) if b['dir'] == first[1])
 
 
 LOOK = """async urls => {
@@ -385,8 +444,9 @@ LOOK = """async urls => {
       const r = await fetch(u);
       if (!r.ok) { out[id] = { 오류: r.status === 404 ? '원본이 삭제됨' : `확인 실패 (${r.status})` }; if (r.status === 403 || r.status === 429) break; continue; }
       const h = await r.text(), s = new DOMParser().parseFromString(h, 'text/html').querySelector('main section');
+      const n = [...h.replace(/\\\\+"/g, '"').matchAll(/\\{"id":"[^"]{1,60}","name":(?:null|"[^"]*"),"slots":\\[/g)].length || 1;
       const p = (s?.textContent.match(/(?:패치|업데이트)\\s*v?(\\d+\\.\\d+\\.\\d+[a-z]?)/) || [])[1], d = (h.replace(/\\\\+"/g, '"').match(/"dateModified":"([^"]+)"/) || [])[1];
-      out[id] = p || d ? { 패치: p || '', '원본 수정': d || '' } : { 오류: '확인 실패' };
+      out[id] = p || d ? { 패치: p || '', '원본 수정': d || '', 구성: n } : { 오류: '확인 실패' };
     } catch { out[id] = { 오류: '확인 실패' }; }
     await new Promise(r => setTimeout(r, 1200));
   }

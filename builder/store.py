@@ -6,7 +6,7 @@ build/얼티밋 헤일리/계승자.json          계승자 이름표 (id, ko, j
                     1. 차가운 심장 빌드/빌드.json   모듈·선각자·무기·장비·아르케·역배열 글 전부 (ko, ja)
                                         모듈.jpg, 모듈 (일본어).jpg, 무기.jpg ...
                                         원문.md, 기록.json   프로그램이 만든 것만 있다
-같은 빌드인지는 TFD Hub 링크의 8자리 번호로 알아본다. 순서는 폴더 이름 맨 앞 번호다.
+같은 빌드인지는 TFD Hub 링크의 8자리 번호와 "구성"(한 페이지에 모듈 구성이 여러 개일 때)으로 알아본다. 순서는 폴더 이름 맨 앞 번호다.
 app/data/builds.json 과 app/img/<id>/ 는 여기서 만들어지는 결과물이라 직접 고치지 않는다.
 
 버전: 빌드.json 의 "버전" 에 판(고칠 때마다 1씩 오름), 패치, 원본 수정(TFD Hub 에서 고친 때), 기록이 있다.
@@ -59,7 +59,7 @@ def number(d):
 # ---------------------------------------------------------------- 그림 자리
 def slots(doc):
     """빌드 글 안의 그림 자리: (이름, 그 그림이 든 dict)"""
-    out = [('모듈', doc), ('무기', doc.get('weapon')), ('장비', doc.get('gear'))]
+    out = [('모듈', doc), ('무기', doc.get('weapon')), *((f'무기{i + 2}', w) for i, w in enumerate((doc.get('weapon') or {}).get('more', []))), ('장비', doc.get('gear'))]
     for name, k in (('아르케', 'arche'), ('역배열', 'inversion')):
         out += [(name if i == 0 else f'{name}{i + 1}', b) for i, b in enumerate((doc.get(k) or {}).get('boards', []))]
     return [(n, x) for n, x in out if x and x.get('image')]
@@ -146,16 +146,25 @@ def status(data):
         return f"원본이 {c['패치']}로 올라감", True
     if v.get('원본 수정') and when(c['원본 수정']) > when(v['원본 수정']):
         return f"원본이 {day(c['원본 수정'])}에 고쳐짐", True
+    if c.get('부족'):
+        return f"안 만든 구성 {c['부족']}개 있음", True
     return ('원본과 같음' if v.get('원본 수정') else '패치 같음 (원본 날짜 모름)'), False
 
 
 def checked(root, found):
     """found: {링크 8자리: {패치, 원본 수정} 또는 {오류}} 을 빌드마다 적는다. 판은 오르지 않는다"""
-    for x in load(root)[0]:
+    items, _ = load(root)
+    have = {}
+    for x in items:
         for b in x['builds']:
-            c = found.get(key(b['data']['ko'].get('url')))
+            k = key(b['data']['ko'].get('url'))
+            have[k] = have.get(k, 0) + 1
+    for x in items:
+        for b in x['builds']:
+            k = key(b['data']['ko'].get('url'))
+            c = found.get(k)
             if c:
-                b['data']['버전']['확인'] = {'때': now(), **c}
+                b['data']['버전']['확인'] = {'때': now(), **c, '부족': max(0, c.get('구성', 1) - have[k])}
                 write(b['dir'] / BUILD, b['data'])
 
 
@@ -231,13 +240,19 @@ def load(root):
 
 
 def find(items, link):
-    """같은 링크의 빌드: (계승자, 빌드) 또는 (None, None)"""
+    """같은 링크의 빌드: (계승자, [빌드 ...]) 또는 (None, []). 한 페이지에 모듈 구성이 여러 개면 여러 빌드다"""
     k = key(link)
     for x in items:
-        for b in x['builds']:
-            if k and key(b['data']['ko'].get('url')) == k:
-                return x, b
-    return None, None
+        same = [b for b in x['builds'] if k and key(b['data']['ko'].get('url')) == k]
+        if same:
+            return x, same
+    return None, []
+
+
+def pick(same, setup, n):
+    """같은 링크의 빌드 가운데 이 구성(id, 순번 n)의 것. 구성 표시가 없는 예전 빌드는 순서로 짝을 맞춘다"""
+    hit = next((b for b in same if (b['data'].get('구성') or {}).get('id') == setup), None)
+    return hit or (same[n] if n < len(same) and not same[n]['data'].get('구성') else None)
 
 
 def entry(x, image):
@@ -301,47 +316,6 @@ def place(dst, data, src):
     return data
 
 
-def split(e):
-    """예전 모양(계승자 하나에 여러 빌드가 섞인 것)을 이름표와 빌드별 글로 나눈다"""
-    n = len(e['ko']['builds'])
-    head, docs = {'id': e['id']}, [{} for _ in range(n)]
-    for l in LANGS:
-        d = e[l]
-        head[l] = {k: d[k] for k in ('lang', 'title', 'subtitle', 'lead', 'labels', 'sources') if k in d}
-        for i, b in enumerate(d['builds']):
-            u, q, common = (e.get('use') or [{}] * n)[i], copy.deepcopy(b), []
-            q.pop('parts', None)
-            clean = lambda s: re.sub(r'^\d+\. ', '', s) if n == 1 else s
-
-            def part(k, x, own):
-                if x:
-                    q[k] = copy.deepcopy(x)
-                    if not own:
-                        common.append(k)
-            ws, gs = d.get('weapons') or [], d.get('gears') or []
-            w = ws[i] if i < len(ws) and ws[i] else None
-            part('weapon', w or d.get('weapon'), w or u.get('wdrop') is not None)
-            if u.get('wdrop') is not None and q.get('weapon'):
-                q['weapon']['rows'].pop(u['wdrop'])
-            g = gs[i] if i < len(gs) and gs[i] else None
-            part('gear', g or d.get('gear'), g)
-            part('ancestor', d.get('ancestor'), n == 1 and e.get('use') and 'auto' in (d.get('ancestor') or {}))
-            a = d.get('arche')
-            if a:
-                x = a['boards'][i] if i < len(a['boards']) else a['boards'][0]
-                part('arche', {**a, 'boards': [{**x, 'name': clean(x['name'])}], 'cells': [c for c in a.get('cells', []) if c[0] in str(x.get('note'))]}, i < len(a['boards']))
-            v = d.get('inversion')
-            if v:
-                c = u.get('inv', min(i, len(v['boards']) - 1))
-                x = v['boards'][c] if c < len(v['boards']) else v['boards'][0]
-                part('inversion', {'title': v['title'], 'note': v.get('note', '') if u.get('invCommon') else '', 'boards': [{**x, 'name': clean(x['name'])}], 'head': v['head'][:2],
-                                   'rows': [[r[0], r[1] if len(r) == 2 else r[1 + c]] for r in v['rows']]}, n == 1 or not u.get('invCommon') and len(v['boards']) > 1)
-            if common:
-                q['common'] = common
-            docs[i][l] = q
-    return head, docs
-
-
 def add(root, head, doc, src, face=None, maker='', replace=None, source=None):
     """빌드 하나를 넣는다. 계승자 폴더가 있으면 그 아래에 더한다. replace: 고칠 빌드(find 의 결과)
     돌려주는 것: (계승자 id, 빌드 폴더)"""
@@ -362,6 +336,10 @@ def add(root, head, doc, src, face=None, maker='', replace=None, source=None):
         dst = replace['dir']
         stamp(dst, replace['data'], '직접 고침')  # 고치기 전 판을 먼저 남긴다
         doc['버전'] = {k: v for k, v in replace['data']['버전'].items() if k != '확인'}
+        if dst.name == safe(f"{number(dst)[0]}. {replace['data']['ko']['name']}"):  # 이름이 바뀌면 폴더 이름도 맞춘다
+            new = dst.with_name(safe(f"{number(dst)[0]}. {doc['ko']['name']}"))
+            if new != dst and not new.exists():
+                dst = dst.rename(new)
     else:
         for l in LANGS:  # 이름까지 같은 빌드가 이미 있으면 번호를 붙여 구분한다
             have, name, k = {b['data'][l]['name'] for b in x['builds']}, doc[l]['name'], 2
@@ -372,7 +350,7 @@ def add(root, head, doc, src, face=None, maker='', replace=None, source=None):
         dst = x['dir'] / safe(f"{n}. {doc['ko']['name']}")
     data = place(dst, doc, src)
     stamp(dst, data, maker, source)
-    x['builds'] = [b for b in x['builds'] if b['dir'] != dst] + [{'dir': dst, 'data': data}]
+    x['builds'] = [b for b in x['builds'] if b['dir'] != dst and b['dir'].exists()] + [{'dir': dst, 'data': data}]
     subtitle(x)
     write(x['dir'] / HEAD, x['head'])
     return x['id'], dst

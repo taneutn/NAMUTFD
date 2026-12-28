@@ -1,8 +1,8 @@
 {
- "version": "2.5.1",
+ "version": "2.5.2",
  "needs": 1,
  "files": {
-  "app.py": "1c72fd3e7af0ca8b2de72af0405a4f08245e1fd29be837012bbeeaabce4a70d5",
+  "app.py": "2e8e0f96bef5b45de676d47be1faa17ced6c7a328dc47d4ad95a9911fa6f3124",
   "extract.js": "23e6148c019e2875131051abb269e336edd348b383bc4ecb57d861bfd311b714",
   "guide.py": "fbe47b64785106a27b63d8687ef7ff6e586dbc1b515cb2dfa11ab29ee0310e86",
   "patterns.py": "f5a7a366684768532d4413e7058968cf0023f1819576ca062661efeac0b41087",
@@ -10,7 +10,7 @@
   "single.py": "eba15bea3e2cd794bcdb99aa3e76e0ce65df599dcedf55d85bd4204b82b508b9",
   "store.py": "95bc92a321aa73116fe198cad7f1d87e8270cadce9a40157cabfc7ae0b2cdecf",
   "terms.py": "56fdd69e0b2f63fddd7059650e624e95e0bb443bc3708342a1481cf0ed2f31e7",
-  "ui.html": "778802272875128d266a67d9c966b4a3213de4d859968c71c1d54f30eddc543d",
+  "ui.html": "4a09e3a0bd39c467a3177ac78bd44dfa96c975d0a89732718da67c11beb6b1ac",
   "upload.py": "b4ca239e693120f0327b0b525e67b14b24bf64c173082b5a9d0d1ac9b45f5b31",
   "assets/font.woff2": "bc47e34e10121f5464c701a5bf463e4f5ab0981bdf2dfaf6459a23059f979ff1",
   "assets/glossary.json": "a231a79c403ab1bc945d3493fd9272c7f8b40bd4d12b2d6c456d456ab139db60",

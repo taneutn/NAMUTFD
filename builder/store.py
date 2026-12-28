@@ -15,6 +15,7 @@ app/data/builds.json 과 app/img/<id>/ 는 여기서 만들어지는 결과물�
 
 명령: python3 store.py list                 버전 목록을 새로 쓰고 보여 준다
       python3 store.py sync [id ...]        build/ 를 app/ 에 반영 (배포는 deploy/build.py)
+      python3 store.py pending              앱에 아직 반영하지 않은 계승자 (아무것도 바꾸지 않음)
       python3 store.py diff <링크 8자리> [판 판]   두 판의 다른 글을 보여 준다 (안 적으면 마지막 두 판)
       python3 store.py compare <A> <B>      빌드.json 두 개 중 어느 쪽이 최신인지
 """
@@ -388,11 +389,16 @@ def sync(root, app, ids=None):
 
 
 if __name__ == '__main__':
+    if hasattr(sys.stdout, 'reconfigure'):  # 윈도우에서 다른 프로그램이 받아 읽어도 한글이 깨지지 않게
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     A, a = Path(os.environ.get('TFD_APP') or Path(__file__).resolve().parent.parent), sys.argv[1:]
     R = A / 'build'
     if a[:1] == ['sync']:
         print('바뀐 계승자:', ', '.join(sync(R, A, a[1:])) or '없음')
         table(R, A)
+    elif a[:1] == ['pending']:
+        db = app_db(A)
+        print(', '.join(x['dir'].name for x in load(R)[0] if x['builds'] and app_entry(x) not in db) or '없음')
     elif a[:1] == ['diff'] and len(a) > 1:
         for i in load(R)[0]:
             for b in i['builds']:

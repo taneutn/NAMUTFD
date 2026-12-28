@@ -1,14 +1,14 @@
 {
- "version": "2.5",
+ "version": "2.5.1",
  "needs": 1,
  "files": {
-  "app.py": "56b6021b4d5036fdacb7f4fd14ac374e7f07e92be4384d56903a5c11520c4905",
+  "app.py": "1c72fd3e7af0ca8b2de72af0405a4f08245e1fd29be837012bbeeaabce4a70d5",
   "extract.js": "23e6148c019e2875131051abb269e336edd348b383bc4ecb57d861bfd311b714",
   "guide.py": "fbe47b64785106a27b63d8687ef7ff6e586dbc1b515cb2dfa11ab29ee0310e86",
   "patterns.py": "f5a7a366684768532d4413e7058968cf0023f1819576ca062661efeac0b41087",
   "render.py": "26990a9ae59d1fd35a2cf0c86e03d7439d549c9195ca1100fa0fe74ecd027eed",
   "single.py": "eba15bea3e2cd794bcdb99aa3e76e0ce65df599dcedf55d85bd4204b82b508b9",
-  "store.py": "0fe0246bced90fb9e8e3154818c2261b23a28a3e205508b1582b1695f3f39aaa",
+  "store.py": "95bc92a321aa73116fe198cad7f1d87e8270cadce9a40157cabfc7ae0b2cdecf",
   "terms.py": "56fdd69e0b2f63fddd7059650e624e95e0bb443bc3708342a1481cf0ed2f31e7",
   "ui.html": "778802272875128d266a67d9c966b4a3213de4d859968c71c1d54f30eddc543d",
   "upload.py": "b4ca239e693120f0327b0b525e67b14b24bf64c173082b5a9d0d1ac9b45f5b31",
